@@ -1,0 +1,268 @@
+/* ============================================================
+   CHROME · 界面元素（地点读数 / 标记 / 骰子托盘 / 底栏 / 静音开关）
+   - 不参与场景绘制，不依赖具体场景结构
+   - 定位基准：.chrome 是 #scene 的 inset:0 覆盖层，坐标与改造前一致
+   - #squad 不属于本层：它挂在 #app 上、跨纸页左边沿（left:var(--split)）
+   - 本文件在主样式之前加载，style.css 里的窄屏与减少动效覆盖仍然生效
+   ============================================================ */
+
+/* ===== 地点读数与标记（原 style.css） ===== */
+.place{position:absolute;left:28px;top:24px;z-index:3;color:#d9c9ac;font-family:"PingFang SC","Noto Sans CJK SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:15px;letter-spacing:.25em;text-shadow:0 1px 8px #000}
+.place small{display:block;margin-top:6px;font-family:"PingFang SC","Noto Sans CJK SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:12px;letter-spacing:.2em;color:var(--dust)}
+
+.pin{position:absolute;z-index:3;display:flex;align-items:center;gap:6px;font-size:13px;color:#d9c9ac;opacity:.4;transform:translate(-4px,-4px);transition:opacity .3s}
+.pin:hover{opacity:.95}
+.pin::before{content:"";width:7px;height:7px;border:1px solid currentColor;transform:rotate(45deg)}
+.pin.live{opacity:.95}
+.pin.live::before{background:var(--lamp);border-color:var(--lamp);box-shadow:0 0 10px var(--lamp)}
+.pin.pimg::before{width:22px;height:22px;border:0;transform:none;background:var(--pi) center/contain no-repeat;box-shadow:none}
+
+/* ===== 静音开关：波形 / 播放图标（Uiverse.io by ahmed150up2，取波形与三角） ===== */
+.snd{
+  position:absolute;left:24px;top:92px;z-index:4;
+  display:flex;align-items:center;justify-content:center;
+  width:58px;height:58px;
+  background:none;
+  border:0;
+  padding:0;
+  opacity:.82;
+  transition:opacity .2s ease;
+}
+.snd:hover{opacity:1}
+
+.snd .loading{
+  display:flex;align-items:center;gap:3px;height:26px;
+}
+.snd .load{
+  width:3px;height:1.5em;background:var(--lamp);border-radius:5px;
+  transform-origin:center;
+  animation:move6 1s infinite;
+}
+.snd .load:nth-child(1){animation-delay:.2s}
+.snd .load:nth-child(2){animation-delay:.4s}
+.snd .load:nth-child(3){animation-delay:.6s}
+
+.snd .play{
+  display:block;
+  width:14px;height:17px;
+  background-color:var(--dust);
+  clip-path:polygon(0 0, 100% 50%, 0 100%);
+}
+
+.snd.muted .loading{display:none}
+.snd:not(.muted) .play{display:none}
+
+@keyframes move6{
+  0%{transform:scaleY(.13)}
+  25%{transform:scaleY(.47)}
+  50%{transform:scaleY(1)}
+  100%{transform:scaleY(.13)}
+}
+
+/* ===== 两颗骰子：常驻静物，不可点击 ===== */
+#tray{
+  position:absolute;z-index:4;left:28px;bottom:84px;
+  display:flex;align-items:center;gap:14px;
+  opacity:.55;pointer-events:none;transition:opacity .6s;
+}
+#tray.on{opacity:1}
+.die{
+  width:72px;height:72px;border-radius:18px;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(217,201,172,.35);
+  box-shadow:0 10px 24px rgba(0,0,0,.6);
+  padding:13px;position:relative;overflow:hidden;
+  display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);
+}
+#tray.on .die{border-color:var(--lamp);box-shadow:0 0 0 1px #e0903f55,0 0 28px #e0903f55,0 10px 24px rgba(0,0,0,.6)}
+.die.roll{animation:shake .12s infinite}
+@keyframes shake{50%{transform:rotate(9deg) translateY(-8px)}}
+.die b{width:11px;height:11px;border-radius:50%;background:#e9dcc0;box-shadow:0 0 8px rgba(233,220,192,.6);place-self:center;opacity:0}
+.die b.p{opacity:1}
+#tray.on .die b{background:var(--lamp);box-shadow:0 0 10px var(--lamp)}
+.die .q{grid-area:2/2;place-self:center;opacity:1;width:auto;height:auto;background:none;box-shadow:none;font-size:24px;color:#d9c9ac}
+/* 骰面素材替换：让图片跨满九宫格，并在有图时去掉内边距（实测 4% → 95%） */
+.die:has(img){padding:0}
+.die img{grid-area:1/1/4/4;width:100%;height:100%;object-fit:contain;border-radius:inherit}
+
+#dres{min-width:5em;padding-left:10px;font-size:16px;letter-spacing:.35em;color:#d9c9ac;text-shadow:0 1px 8px #000;opacity:0;transition:opacity .4s}
+#dres.show{opacity:1}
+/* 落点后整副骰子与文字同色 */
+#tray.tier-crit .die{border-color:#7ec46a;box-shadow:0 0 0 1px rgba(126,196,106,.35),0 0 28px rgba(126,196,106,.35),0 10px 24px rgba(0,0,0,.6)}
+#tray.tier-crit .die b:not(.q){background:#7ec46a;box-shadow:0 0 4px rgba(126,196,106,.8)}
+#tray.tier-success .die{border-color:#e0903f;box-shadow:0 0 0 1px rgba(224,144,63,.35),0 0 28px rgba(224,144,63,.35),0 10px 24px rgba(0,0,0,.6)}
+#tray.tier-success .die b:not(.q){background:#e0903f;box-shadow:0 0 4px rgba(224,144,63,.8)}
+#tray.tier-fail .die{border-color:#d4573f;box-shadow:0 0 0 1px rgba(212,87,63,.35),0 0 28px rgba(212,87,63,.35),0 10px 24px rgba(0,0,0,.6)}
+#tray.tier-fail .die b:not(.q){background:#d4573f;box-shadow:0 0 4px rgba(212,87,63,.8)}
+
+#dres.tier-crit{color:#7ec46a;text-shadow:0 0 18px rgba(126,196,106,.55)}
+#dres.tier-success{color:#e0903f;text-shadow:0 0 18px rgba(224,144,63,.45)}
+#dres.tier-fail{color:#d4573f;text-shadow:0 0 18px rgba(212,87,63,.55)}
+
+/* ===== 入口按钮：Uiverse.io by doniaskima · btn-31（样式原样引入） ===== */
+.btn-31,
+.btn-31 *,
+.btn-31 :after,
+.btn-31 :before,
+.btn-31:after,
+.btn-31:before {
+  border: 0 solid;
+  box-sizing: border-box;
+}
+
+.btn-31 {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-appearance: button;
+  background-color: #000;
+  background-image: none;
+  color: #fff;
+  font-size: 100%;
+  font-weight: 900;
+  line-height: 1.5;
+  margin: 0;
+  -webkit-mask-image: -webkit-radial-gradient(#000, #fff);
+  padding: 0;
+}
+
+.btn-31 svg {
+  display: block;
+  vertical-align: middle;
+}
+
+.btn-31 [hidden] {
+  display: none;
+}
+
+/* dock 入口锁：选项转场 / 死亡演出期间由 app.js 置 disabled（硬守卫在 rewindTo / slotRestore 收口） */
+.btn-31:disabled {
+  opacity: .45;
+  pointer-events: none;
+}
+
+.btn-31 {
+  border-width: 1px;
+  padding: 1rem 2rem;
+  position: relative;
+  text-transform: uppercase;
+}
+
+.btn-31:before {
+  --progress: 100%;
+  background: #fff;
+  -webkit-clip-path: polygon(
+    100% 0,
+    var(--progress) var(--progress),
+    0 100%,
+    100% 100%
+  );
+  clip-path: polygon(
+    100% 0,
+    var(--progress) var(--progress),
+    0 100%,
+    100% 100%
+  );
+  content: "";
+  inset: 0;
+  position: absolute;
+  transition: -webkit-clip-path 0.2s ease;
+  transition: clip-path 0.2s ease;
+  transition: clip-path 0.2s ease, -webkit-clip-path 0.2s ease;
+}
+
+.btn-31:hover:before {
+  --progress: 0%;
+}
+
+.btn-31 .text-container {
+  display: block;
+  overflow: hidden;
+  position: relative;
+}
+
+.btn-31 .text {
+  display: block;
+  font-weight: 900;
+  mix-blend-mode: difference;
+  position: relative;
+}
+
+.btn-31:hover .text {
+  -webkit-animation: move-up-alternate 0.3s ease forwards;
+  animation: move-up-alternate 0.3s ease forwards;
+}
+
+@keyframes move-up-alternate {
+  0% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(80%);
+  }
+
+  51% {
+    transform: translateY(-80%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* 适配：放进左下角工具栏（只调尺寸、字体与底色，动效保持原样） */
+.dock .btn-31 {
+  padding: 0.42rem 1.05rem;
+  font-family: var(--serif);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.18em;
+  border-color: rgba(217, 201, 172, 0.4);
+  background-color: rgba(0, 0, 0, 0.55);
+  border-radius: 2px;
+}
+
+.dock .btn-31 .text {
+  margin: 0;
+  padding-left: 0;
+  border-left: 0;
+  font-weight: 400;
+  letter-spacing: 0.18em;
+}
+
+/* ===== 底部：入口标签 + 时钟 ===== */
+.dock{position:absolute;z-index:4;left:28px;bottom:24px;right:28px;display:flex;gap:10px;align-items:center}
+.tag{padding:7px 14px 7px 18px;background:#b9ab8c;color:#2a2118;font-size:13px;letter-spacing:.2em;
+  clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%);box-shadow:0 4px 10px #0008}
+.tag:hover{background:#d4c5a3}
+.clock{margin-left:auto;text-align:right;padding:6px 12px;border:1px solid #d9c9ac33;border-radius:6px 14px 6px 14px;
+  background:rgba(0,0,0,.35);backdrop-filter:blur(4px);color:#d9c9ac;line-height:1.35}
+/* 时钟数字用 DSEG7 Classic（自托管：anchors/fonts/DSEG7Classic-Bold.ttf，SIL OFL）。
+   字库只有 700 一档，font-weight 必须写 700；它只有数字与少量符号，中文与西文走下面的黑体栈。 */
+@font-face{
+  font-family:"DSEG7 Classic";
+  src:url("../../anchors/fonts/DSEG7Classic-Bold.ttf") format("truetype");
+  font-weight:700;
+  font-style:normal;
+  font-display:block;
+}
+.clock b{display:block;font-family:"DSEG7 Classic","DIN Alternate",var(--serif);font-size:18px;font-weight:700;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.clock span{font-family:"PingFang SC","Noto Sans CJK SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:11px;letter-spacing:.1em;color:var(--dust)}
+
+/* REC 录像指示灯（老式录像机那种，克制版）
+   - 绝对定位挂在时间数字的 ::before 上，不占布局：时钟宽度、边框、背景、字号一个都不变
+   - b 收成 fit-content 右对齐，块盒左沿即数字左沿，圆点用 right:100% 贴住数字，换字号（18px 断点）也不偏
+   - 闪烁是"方波"：70ms 起亮 → 亮住 → 70ms 落亮 → 灭住，不是正弦淡入淡出；
+     只有明暗与外发光在变，宽高/定位恒定，无缩放、无位移
+   - reduced-motion 下全局 animation:none，这里的基础样式即常亮态 */
+.clock b{position:relative;width:fit-content;margin-left:auto}
+.clock b::before{content:'';position:absolute;right:calc(100% + 13px);top:50%;margin-top:-4px;
+  width:6px;height:6px;border-radius:50%;background:#c33a2b;
+  box-shadow:0 0 5px 1px rgba(195,58,43,.38);
+  animation:rec-blink 1.8s linear infinite}
+@keyframes rec-blink{
+  0%{opacity:.1}
+  4%{opacity:1}
+  46%{opacity:1}
+  50%,100%{opacity:.1}}
+/* 全局 *{animation:none} 管不到 ::before，这里单独停：静止常亮，符合减少动态偏好 */
+@media (prefers-reduced-motion:reduce){.clock b::before{animation:none}}

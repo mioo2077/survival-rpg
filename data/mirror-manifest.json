@@ -1,0 +1,77 @@
+{
+  "generator": "tools/build_web_data.py",
+  "entries": [
+    {
+      "source": "data/archive.json",
+      "mirror": "data/archive.js",
+      "sha256": "14b7f338cc75bf736254f7bc818bfe14c8850c560367492d825d173d83985349",
+      "bytes": 1432
+    },
+    {
+      "source": "data/chapters/part_00.json",
+      "mirror": "data/chapters/part_00.js",
+      "sha256": "8d7814eaf5ed24bb4c7eb1c7124ed26d7e11c49a1dedea60bf87855f15ff6666",
+      "bytes": 2697
+    },
+    {
+      "source": "data/demo/archive.json",
+      "mirror": "data/demo/archive.js",
+      "sha256": "cd668858f9a51924771081841364fd956e5f31c962a7a18bddba3363261c057b",
+      "bytes": 19276
+    },
+    {
+      "source": "data/demo/bridge.json",
+      "mirror": "data/demo/bridge.js",
+      "sha256": "961c333aec50d44b0ff104980fc779371a197329ab687d80dbe691799e261d9f",
+      "bytes": 2407
+    },
+    {
+      "source": "data/demo/chapters/part_01.json",
+      "mirror": "data/demo/chapters/part_01.js",
+      "sha256": "cc7cc13da587527dd804e407c3ee10c2b3b43c1609a7066ec30c99a7a4b02ab2",
+      "bytes": 207159
+    },
+    {
+      "source": "data/demo/deaths.json",
+      "mirror": "data/demo/deaths.js",
+      "sha256": "3b986c335ade6060d683bfc26cd7f824bb78bca8b25df5e0f886354f3832abf6",
+      "bytes": 2353
+    },
+    {
+      "source": "data/demo/index.formal.json",
+      "mirror": "data/demo/index.formal.js",
+      "sha256": "83469019336b3df5b8bbc41f21629088a5adb21d3c46edf8d5e393860644c380",
+      "bytes": 626
+    },
+    {
+      "source": "data/demo/nodes.json",
+      "mirror": "data/demo/nodes.js",
+      "sha256": "42a6bcb5fe31733fd68d11be0a396a4e7fc66fcb8c5587da56d18192d9079dff",
+      "bytes": 31578
+    },
+    {
+      "source": "data/demo/scenes.json",
+      "mirror": "data/demo/scenes.js",
+      "sha256": "e53c2c4e2af8d0a0127294022612ab13cef82fe24842280116490645b064ad28",
+      "bytes": 243
+    },
+    {
+      "source": "data/dlc.json",
+      "mirror": "data/dlc.js",
+      "sha256": "149c8da9217c49958cc4309e38643c49919277123914d00bb12db5cc6f69444f",
+      "bytes": 177
+    },
+    {
+      "source": "data/index.json",
+      "mirror": "data/index.js",
+      "sha256": "4414f5d7a359a0fe41aafcdbfe1154ac69e2180c77b66fb10eb48b87a90bbd29",
+      "bytes": 784
+    },
+    {
+      "source": "data/nodes.json",
+      "mirror": "data/nodes.js",
+      "sha256": "6355af5058bd807f802ae77c189f96321993d86afcbbd3e936f225b16db19a22",
+      "bytes": 730
+    }
+  ]
+}

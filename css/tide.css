@@ -1,0 +1,63 @@
+/* ============================================================
+   TIDE · 黑潮转场（覆盖层 + 存档叠层的交接）
+   ------------------------------------------------------------
+   照 novel-memorial-demo 的 css/demo.css 同段原样搬入，只在两处适配本仓：
+     1. 本仓没有 #stage（那是 demo 的左侧说明卡）：纸面＝#app（场景+阅读）+ 抽屉 #sheet，
+        所以下面的 .tide-anim-off 选择器写成 #sheet / #app
+     2. 单文件里那条「补 #sbody 滚动条隐藏」不搬：css/style.css:166-176 本来就有
+   加载顺序：本文件必须排在 css/style.css 之后（后者定义了 #sheet 的 .45s 过渡）。
+   ============================================================ */
+
+/* 转场用独立 iframe 浮在最上层，闲时 display:none 藏掉、不吃点击；
+   开播/display:block 起底色直接就是水体色，不透明——慢机上 iframe 首帧没画出来之前，
+   透明底会把纸面和直达最末的箭头露出来（箭头提前出现就是这么来的）；
+   z 序：#sheet(30) < #anchorsLayer(35) < #tideLayer(36)。 */
+#tideLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 36;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #171717;
+  pointer-events: none;
+}
+
+/* 水铺满（转场发 nm:tide-cover）之后底板让位：这一层在 #anchorsLayer(35) 之上，
+   留着不透明会把交班交叉淡化与叠层淡入整段盖住，直到 done 后空壳藏掉才一次性露出。
+   由 anchors/tide-host.js 切类，视觉值只在这里定义。 */
+#tideLayer.tide-flooded { background: transparent; }
+
+/* 叠层收尾（v3 根治卡黑屏 + 闪屏）：
+   - 不再用 :not(.open){opacity:1!important} 硬撑黑底：摘掉 .open 就是 0 透明、不吃点击
+   - 也不留 CSS 过渡：涨潮换层必须"同一帧实底"，任何 opacity 过渡都会在
+     水底停画的那一帧露出纸面（就是那一下闪屏）。退场淡出改由 JS 逐帧做，
+     而且绝大多数时候水已经盖在它上面，直接归零更安全。
+   - visibility 一律 visible：显隐只认 opacity / pointer-events，
+     免得 anchors.css 自带的 visibility:hidden 抢在收尾之前把层切没。
+   - 底色必须等于水体色 #171717（anchors.css 里是 #000），换层才无缝 */
+#anchorsLayer,
+#anchorsLayer.open {
+  background: #171717 !important;
+  visibility: visible !important;
+  transition: none !important;
+}
+#anchorsLayer.open { opacity: 1; pointer-events: auto; }
+#anchorsLayer:not(.open) { opacity: 0; pointer-events: none; }
+
+/* 退潮时抽屉要瞬间到位（否则滑动那 450ms 会被看到），提亮由潮水负责 */
+#sheet.tide-no-anim { transition: none !important; }
+
+/* v2：涨潮沉底都是逐帧写 opacity / transform，必须盖掉 #sheet 自带的 .45s 过渡，
+   否则每一帧都被过渡拖住，沉不下去 */
+#sheet.tide-anim-off, #app.tide-anim-off { transition: none !important; }
+
+/* v3：退潮浮出反而要那点惯性——逐帧写目标值、让 CSS 过渡把它托着浮上来，
+   同时给它独立合成层，避免和半调波点浪花同帧重绘时抖动 */
+#sheet.tide-rising { will-change: transform, opacity; }
+
+/* v3：收尾这一下也带过渡，不管当前是浮到一半、还是兜底时仍沉在水底，
+   回到纸面都是平滑的，不会突然跳亮 */
+#sheet.tide-settling {
+  transition: opacity .34s ease, transform .34s cubic-bezier(.2, .8, .2, 1) !important;
+}

@@ -1,0 +1,43 @@
+/* ============================================================
+   ANCHORS · 记忆锚点叠层（本模块自己的样式）
+   - 由 anchors/anchors.js 在脚本求值时按需注入（首屏不加载），只写叠层本身
+   - 内容 anchors/memory-anchors.html 是 output/memory-anchors-ascii-汇总.html 的副本
+     （只换了三个按钮文案、给「重返」接了一行 postMessage），字体走同目录 anchors/fonts/
+   - 叠层 DOM 由 anchors.js 现建现拆，层级 #boot(40) > #anchorsLayer(35) > #sheet(30)：
+     关掉叠层回到仍未关闭的幕索引
+   - 退出只有两条路：成品页里的「重返」，或焦点在本页时按 Esc；本层不再有右上角关闭键
+   - 入口按钮（.sx-anchor）与它的失败提示属于标题栏常驻 UI，样式在 css/style.css
+   ============================================================ */
+
+#anchorsLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  padding: 0;
+  background: #000;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .45s cubic-bezier(.2,.8,.2,1),
+              visibility 0s linear .45s;
+}
+
+#anchorsLayer.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity .45s cubic-bezier(.2,.8,.2,1),
+              visibility 0s;
+}
+
+.anchors-frame {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}
+
+@media (prefers-reduced-motion:reduce){#anchorsLayer,#anchorsLayer.open{transition:none}}

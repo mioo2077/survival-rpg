@@ -1,0 +1,8 @@
+/* ============================================================
+   FX · 落灰粒子样式（天气层，与场景无关）
+   - 容器 .fx 的定位/层序在 scenes/lens/lens.css 的四层规则里
+   - 运动按视口算（105vh）：.fx 不加 overflow，裁切仍由 #scene 的 overflow:hidden 负责
+   ============================================================ */
+.ash{position:absolute;inset:0;pointer-events:none}
+.ash i{position:absolute;top:-10px;width:2px;height:2px;border-radius:50%;background:#cbb89c;opacity:.5;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(40px,105vh)}}

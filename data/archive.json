@@ -1,0 +1,52 @@
+{
+  "notice": "阶段 1 占位：这里只验证四栏结构与「依据 → 作者原话」的跳转链路。真实条目在阶段 3、4 由 tools/_raw/ 派生的 floors-backstage.json 与纪念资料清单填入。",
+  "tabs": {
+    "note": [
+      {
+        "id": "ph-note-1",
+        "floorId": null,
+        "placeholder": true,
+        "category": "author-note",
+        "meta": "第 XX 楼 · 2020-XX-XX XX:XX:XX · 关联第 X 幕",
+        "title": "作者补充说明",
+        "quote": "（读者原话占位）",
+        "reply": "（作者回应原文占位）作者当年对设定或死因的解释将出现在这里。"
+      }
+    ],
+    "reader": [
+      {
+        "id": "ph-reader-1",
+        "floorId": null,
+        "placeholder": true,
+        "category": "author-qa",
+        "meta": "第 XX 楼 · 2020-XX-XX XX:XX:XX · 关联第 X 幕",
+        "title": "作者答疑",
+        "quote": "（读者提问原文占位）",
+        "reply": "（作者回应原文占位）读者引用与作者回应会双向保留，不改写不合并。"
+      }
+    ],
+    "memorial": [
+      {
+        "id": "ph-media-1",
+        "floorId": null,
+        "placeholder": true,
+        "category": "media",
+        "meta": "第 XX 楼 · 2020-XX-XX XX:XX:XX",
+        "title": "图片 · 原图暂不可访问",
+        "description": "结合前后文，推测为角色插画。无法确定时写「内容不详」，不猜测。",
+        "url": "https://example.invalid/placeholder.jpg"
+      }
+    ],
+    "pending": [
+      {
+        "id": "ph-pending-1",
+        "floorId": null,
+        "placeholder": true,
+        "category": "pending",
+        "meta": "第 XX 楼 · 2020-XX-XX XX:XX:XX",
+        "title": "未归类条目",
+        "quote": "（原文占位）无法确定价值的条目先保留，不直接丢弃。"
+      }
+    ]
+  }
+}

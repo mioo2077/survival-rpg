@@ -1,0 +1,1151 @@
+/* ============================================================
+   末世生存高死亡率 RPG · 纪念档案
+   宽屏：左场景 / 右阅读   窄屏（≤820px）：上场景 / 下阅读
+   骰子为纯视觉演出，不是判定
+   ============================================================ */
+
+:root{
+  --paper:#c9c8b8; --paper-edge:#aeada0; --ink:#1f2220; --ink-soft:#5b5e57;
+  --mark:#7a3b2e;
+  --night:#0e0c0d; --lamp:#e0903f; --dust:#8f8576;
+  /* 系统字体栈，不加载任何网络字体 */
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC","STSong",serif;
+  --read-size:18.5px; --read-leading:1.72; --read-width:33em;
+  --split:42%;
+  /* 人物对白：独立字体 + 略大字号 + 低饱和强调色 */
+  --dlg-serif:"FangSong","STFangsong","FangSong_GB2312","Songti SC",serif;
+  --dlg-ink:#496f96;
+  color-scheme: light;
+}
+
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;height:100dvh}
+/* 安全区只让顶部避让，不再给 :root 加 padding-bottom。
+   html,body 是 height:100%，:root 的下内边距会把 body（以及 height:100% 的 #app）整块压短，
+   纸面到不了屏幕底，下面露出一条 --night 夜色带（iPhone 上就是 home indicator 那 34px）。
+   底部避让改由 #read 自己的 padding-bottom 承担，见窄屏段。 */
+:root{padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--night);font-family:var(--serif);color:var(--ink);overflow:hidden}
+/* 统一光标：全站只用系统箭头。
+   本项目不需要任何手型：UA 样式表给 <a>/<label>/<summary> 之类的手，以及别的层
+   （插件注入、子系统内联样式）残留的 cursor，都在这里压平成箭头。
+   用 !important 是为了压住带更高特异性的规则；滚动条不受影响（它不是元素）。 */
+html,body,*{cursor:default !important}
+/* 拖拽滚动期间禁止选字（js/dragscroll.js 上加下删） */
+body.nm-dragging{user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0}
+/* 不画键盘焦点环：这是手机页面，操作全靠点按，focus-visible 的橙框只会像错位的高亮 */
+/* #app 是唯一的全屏容器：高度用 100%（跟随 html/body 的布局视口，iOS 工具栏伸缩时自动跟着变），
+   不用 100vh —— iOS 的 vh 按「工具栏收起后的大视口」算，工具栏在时会把内容顶出屏幕。
+   overflow:hidden 在这里是必需的：滚动只发生在 #read / #sbody 内部，页面本身不许滚。
+   min-height:0 见 #read：列向 flex 里没有它，子项会被内容撑开而不产生内部滚动。 */
+#app{display:flex;height:100%;height:100dvh;overflow:hidden;min-height:0}
+
+/* ===== 启动初始化：Uiverse.io by kennyotsu 的卡片滚动 ===== */
+#boot{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:var(--night);
+  transition:opacity .55s ease,transform .7s cubic-bezier(.22,1,.36,1);padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);overflow:hidden;
+  /* 上下间距同一 token：斜率 36vh 与标题上移量(14vh+22vh)同步，红线↔月相与月相↔按钮永远等距 */
+  --bm-gap:clamp(64px,36vh - 154px,170px)}
+#boot.done{opacity:0;pointer-events:none}
+
+/* 进场黑幕：盖在游戏上、启动层下，升起进黑再褪去 */
+#nm-veil{position:fixed;inset:0;z-index:39;background:#000;opacity:0;pointer-events:none;
+  transition:opacity .5s ease}
+#nm-veil.on{opacity:1}
+#nm-veil.off{opacity:0;transition:opacity .8s ease}
+@media (prefers-reduced-motion:reduce){
+  #boot.exiting .bm-intro-hero{transform:translate(-50%,calc(-50% - clamp(144px,22vh,198px)));filter:blur(0)}
+  #boot.exiting #bootMoons{transform:none}
+  #boot.exiting .bm-intro-slot{transform:none}
+}
+
+/* 参考代码直搬（收进 #boot 作用域）：血色径向暗角，沉降后光心下移 */
+#boot .bm-vignette{position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(circle at 50% 48%,rgba(120,22,16,.11) 0%,rgba(10,10,10,.85) 65%,#050505 100%);
+  transition:background 1.8s cubic-bezier(.22,1,.36,1),opacity .8s ease}
+#boot.exiting .bm-vignette{opacity:0}
+#boot.settled .bm-vignette{
+  background:radial-gradient(circle at 50% 72%,rgba(145,25,18,.16) 0%,rgba(10,10,10,.88) 60%,#050505 100%)}
+/* 参考代码直搬：暗部颗粒噪点，盖在最上只做质感，不拦截点击 */
+#boot .bm-grain{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:.045;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")}
+/* 参考代码直搬：上浮灰烬画布，铺满 #boot 独立于主场景天气层 */
+#bootAsh{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;transition:opacity .8s ease}
+#boot.exiting #bootAsh{opacity:0}
+#boot .bm-intro-hero{z-index:2}
+#boot .boot-card{position:relative;z-index:2}
+
+/* 无外框：容器不挂 .card，不继承正文卡片的底色/圆角/边框，只留文字 */
+#boot .boot-card{
+  width:fit-content;
+  max-width:86vw;
+  box-sizing:border-box;
+  padding:1.1rem 2.2rem;
+}
+
+/* 两排字幕：第一排固定前缀「准备中...」，第二排阶段名。两排各自居中叠放，
+   不再用「前缀 + 一个空格 + 定宽动态区」的单行排法 */
+#boot .loader{
+  color:var(--dust);
+  font-family:var(--serif);
+  font-weight:500;
+  font-size:clamp(14px,3.8vw,18px);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  white-space:nowrap;
+  gap:8px;
+}
+
+/* 前缀固定不参与乱码：比第二排小一档 */
+#boot .pfx{flex:0 0 auto;font-size:.85em}
+/* 省略号动画：0→3 点轮转；零宽度溢出绘制，不占位，整行按「准备中」三字居中 */
+#bootDots{display:inline-block;width:0;overflow:visible;white-space:nowrap}
+
+/* 动态区定宽：阶段名长短变化时两排都不跳，整块始终居中。
+   改成两排后前缀不再随动态区宽度横移，固定宽度只剩「最短也要 8.2em」这一个作用，
+   所以用 min-width 而不是 width —— 失败时补上的「 失败」不会被定宽裁掉 */
+#boot .words{
+  overflow:hidden;
+  position:relative;
+  height:1.9em;
+  /* 最长阶段名「核验资源完整性」按 8.2em 预留 */
+  width:auto;
+  min-width:8.2em;
+  flex:0 0 auto;
+  text-align:center;
+}
+#boot .words::after{content:none}
+
+/* 存档说明：底部进度条上方的小字提示，纯展示，不拦截点击 */
+#boot .save-note{position:absolute;left:0;right:0;bottom:14px;padding:0 16px;box-sizing:border-box;
+  text-align:center;font-size:11px;letter-spacing:.08em;color:var(--dust);opacity:.75;pointer-events:none}
+
+/* 屏幕底部的加载条：一条白色细线，跑满就是启动完成 */
+#boot .bar{
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:0;
+  height:2px;
+  background:rgba(237,237,237,.14);
+  overflow:hidden;
+}
+#boot .bar i{
+  display:block;
+  height:100%;
+  width:100%;
+  background:#fff;
+  /* 用 transform 推进而不是 width：合成器线程自己跑，主线程忙着解析数据也不掉帧。
+     时长跟着一步的时长走（BOOT_MIN_STEP = 560ms），下一步开始时接着走，中间不停。 */
+  transform:scaleX(0);
+  transform-origin:left center;
+  transition:transform .56s linear;
+}
+
+/* 一行一格，只露一行：跳格瞬时完成，不做缓动上滚 */
+/* 字幕的出现只由乱码解码承担，不做滑入 */
+#boot .word{
+  display:block;
+  height:1.9em;
+  line-height:1.9em;
+  text-align:center;
+  color:#c89159;
+  letter-spacing:.12em;
+}
+
+/* 七阶月相条：截图那排新月 → 满月 → 残月，放在字幕上方，随启动呼吸点亮 */
+#bootMoons{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:var(--bm-gap);min-height:20px}
+#bootMoons .bm{display:flex;align-items:center;justify-content:center;opacity:.45;transform:scale(.95);
+  transition:opacity .5s ease,transform .5s ease}
+#bootMoons .bm.on{opacity:1;transform:scale(1.18)}
+#bootMoons .bm.on svg{filter:drop-shadow(0 0 5px rgba(216,64,44,.75))}
+#bootMoons svg{display:block}
+/* 参考代码直搬：点击进入游戏时的屏幕微震 */
+@keyframes bm-tremor{
+  0%{translate:0 0}
+  15%{translate:-3px 2px}
+  30%{translate:3px -2px}
+  45%{translate:-2px -2px}
+  60%{translate:2px 2px}
+  75%{translate:-1px 1px}
+  100%{translate:0 0}
+}
+/* 只晃内容层（标题+卡片），黑底/颗粒/灰烬不动：用 translate 属性与定位 transform 叠加 */
+#boot.shake .bm-intro-hero,
+#boot.shake .boot-card{animation:bm-tremor .42s cubic-bezier(.36,.07,.19,.97)}
+/* 参考代码直搬 .moon-node.pulse-burst：血月同时爆发；光晕与加载态同款，不再加码 */
+#bootMoons .bm.burst{opacity:1 !important;transform:scale(1.25) !important;
+  filter:drop-shadow(0 0 5px rgba(216,64,44,.75)) !important}
+@media (prefers-reduced-motion:reduce){#boot.shake .bm-intro-hero,#boot.shake .boot-card{animation:none}}
+
+/* ===== 进场沉降与主标题（仅作用于 #boot，零污染原游戏主界面） ===== */
+#boot .boot-card{
+  transition:transform .9s cubic-bezier(.22,1,.36,1);
+  will-change:transform;
+}
+#boot.settled .boot-card{
+  /* 下间距加了 G，下沉多走 G/2，月相回到原像素位，只有按钮下移 */
+  transform:translateY(calc(clamp(88px,14vh,148px) + (var(--bm-gap) - 44px) / 2));
+}
+/* 退场时卡片不动，月相在卡片内下沉（照抄 code_artifact 的 .exiting 分层距离） */
+
+/* 下方插槽：高度回到定稿版（内容多高槽多高），大按钮用中心锚定悬在原位，不撑卡 */
+#boot .bm-intro-slot{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+#boot .loader{
+  transition:opacity .45s ease;
+}
+#boot.settled .loader{
+  opacity:0;
+  pointer-events:none;
+}
+
+/* 进入按钮：直接搬参考代码 .btn-enter-archive，末世仪式感双行 + 四角准星 */
+#boot .bm-intro-enter{
+  position:absolute;
+  left:50%;
+  bottom:0;
+  /* 中心锚定在旧按钮中心（槽底往上 0.95em）：按钮变大只向上长，下面不动 */
+  transform:translate(-50%,calc(50% - 0.95em + 6px));
+  display:inline-flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:.95rem 3.2rem;
+  background:rgba(18,12,12,.65);
+  border:1px solid rgba(181,124,72,.35);
+  border-radius:2px;
+  white-space:nowrap;
+  font-family:var(--serif);
+  font-size:clamp(14px,3.8vw,18px);
+  box-shadow:0 4px 24px rgba(0,0,0,.6),inset 0 0 12px rgba(217,56,41,.06);
+  opacity:0;
+  pointer-events:none;
+  /* 参考最初版时序：0.65s 延迟 + 1.1s/1.25s 慢淡入，和标题 1.6s 落定同步收尾 */
+  transition:opacity 1.1s ease .65s,transform 1.25s cubic-bezier(.22,1,.36,1) .65s,
+    border-color .4s ease,background-color .4s ease,box-shadow .45s ease;
+}
+#boot.settled .bm-intro-enter{
+  opacity:1;
+  pointer-events:auto;
+  transform:translate(-50%,calc(50% - 0.95em));
+}
+#boot.settled .bm-intro-enter:hover{
+  border-color:rgba(217,56,41,.85);
+  background:rgba(38,14,12,.78);
+  box-shadow:0 0 28px rgba(217,56,41,.32),inset 0 0 18px rgba(217,56,41,.18);
+  transform:translate(-50%,calc(50% - 0.95em - 1px));
+}
+#boot.settled .bm-intro-enter:active{
+  transform:translate(-50%,calc(50% - 0.95em)) scale(.98);
+}
+/* 中文行：直接搬参考代码 .btn-label-cn */
+#boot .bm-intro-enter-cn{
+  font-family:var(--serif);
+  font-size:1.15rem;
+  letter-spacing:.42em;
+  margin-right:-.42em;
+  color:#efeae2;
+  font-weight:500;
+  transition:color .3s ease,text-shadow .3s ease;
+}
+#boot.settled .bm-intro-enter:hover .bm-intro-enter-cn{
+  color:#fff;
+  text-shadow:0 0 12px rgba(255,68,51,.65);
+}
+/* 英文行：直接搬参考代码 .btn-label-en */
+#boot .bm-intro-enter-en{
+  font-family:"PingFang SC","Helvetica Neue",Arial,sans-serif;
+  font-size:.62rem;
+  letter-spacing:.38em;
+  margin-right:-.38em;
+  color:#b57c48;
+  margin-top:.35rem;
+  opacity:.85;
+  transition:color .3s ease;
+}
+#boot.settled .bm-intro-enter:hover .bm-intro-enter-en{
+  color:#ff6b5b;
+}
+/* 警示行：直接搬参考代码 .survival-hint，悬在按钮下方 0.85rem，不占槽高不顶布局 */
+#boot .bm-intro-hint{
+  position:absolute;
+  left:50%;
+  top:calc(100% + 35px);
+  transform:translateX(-50%);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:.55rem;
+  white-space:nowrap;
+  font-family:"PingFang SC","Helvetica Neue",Arial,sans-serif;
+  font-size:.68rem;
+  letter-spacing:.25em;
+  margin-right:-.25em;
+  color:#5e5852;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity 1.1s ease .65s;
+}
+#boot .bm-intro-credit{
+  font-size:.68rem;
+  letter-spacing:.25em;
+  margin-right:-.25em;
+}
+#boot.settled .bm-intro-hint{opacity:1}
+
+/* 主标题区域：沉降时从上方顺势降下，宽字距纤细几何感排版 */
+#boot .bm-intro-hero{
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,calc(-50% - clamp(144px,22vh,198px) - 24px));
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  pointer-events:none;
+  opacity:0;
+  filter:blur(6px);
+  transition:opacity .85s ease .15s,transform .95s cubic-bezier(.22,1,.36,1) .12s,filter 1.6s ease-out .2s;
+}
+#boot.settled .bm-intro-hero{
+  opacity:1;
+  filter:blur(0);
+  transform:translate(-50%,calc(-50% - clamp(144px,22vh,198px)));
+}
+/* 退场沉没：照抄 code_artifact 的 .exiting —— 标题沉坠56px失焦变暗，月相26px，按钮槽18px，加速没入黑暗 */
+#boot.exiting .bm-intro-hero{
+  opacity:0;
+  transform:translate(-50%,calc(-50% - clamp(144px,22vh,198px) + 56px)) scale(.975);
+  filter:blur(3px) brightness(.35);
+  transition:transform 1.05s cubic-bezier(.55,.06,.68,.19),opacity .92s cubic-bezier(.55,.06,.68,.19),filter .95s ease-in;
+}
+#boot.exiting #bootMoons{
+  opacity:0;
+  transform:translateY(26px);
+  transition:transform .75s cubic-bezier(.55,.06,.68,.19),opacity .65s ease;
+}
+#boot.exiting .bm-intro-slot{
+  opacity:0;
+  transform:translateY(18px);
+  transition:opacity .55s ease,transform .55s cubic-bezier(.55,.06,.68,.19);
+}
+#boot .bm-intro-title-wrap{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+/* 顶部小字副标：直接搬参考代码 .title-kicker */
+#boot .bm-intro-sub{
+  order:-1;
+  margin:0;
+  margin-right:-0.65em;
+  margin-bottom:clamp(1.1rem,2.5vh,1.8rem);
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  font-weight:300;
+  /* 系统字体（PingFang）比参考的 Noto Sans SC 宽约 5%，字号 ×0.95 还原参考行宽与左右内收，其余数值照抄 */
+  font-size:calc(clamp(0.65rem,1.3vw,0.88rem) * 0.95);
+  line-height:1.4;
+  letter-spacing:.65em;
+  text-transform:uppercase;
+  color:#a8a39d;
+  opacity:.88;
+  white-space:nowrap;
+}
+#boot .bm-intro-title{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:clamp(0.6rem,1.8vh,1.25rem);
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  font-weight:200;
+  line-height:1.2;
+  color:#f0eee9;
+  text-shadow:0 0 30px rgba(255,255,255,.08);
+}
+/* 双行主标题：直接搬参考代码 .title-row-1 / .title-row-2 */
+#boot .bm-intro-row-1,
+#boot .bm-intro-row-2{
+  font-weight:400;
+  font-size:clamp(1.75rem,4.4vw,3.35rem);
+  letter-spacing:.78em;
+  margin-right:-.78em;
+  line-height:1.2;
+  color:#f0eee9;
+  white-space:nowrap;
+}
+/* 第二行包装：直接搬参考代码 .title-row-2-wrapper，© 角标相对它定位 */
+#boot .bm-intro-row-2-wrap{
+  position:relative;
+  display:inline-flex;
+  align-items:flex-start;
+  justify-content:center;
+}
+/* © 2026：直接搬参考代码 .title-tm，锚在第二行右上，灰米色 */
+#boot .bm-intro-year{
+  position:absolute;
+  top:.1em;
+  right:-3.6rem;
+  left:auto;
+  white-space:nowrap;
+  font-family:"PingFang SC","Helvetica Neue",Arial,sans-serif;
+  font-weight:300;
+  font-size:clamp(0.55rem,0.95vw,0.72rem);
+  line-height:1;
+  letter-spacing:.22em;
+  color:#8c857b;
+}
+/* 参考代码直搬 .title-hairline：标题下极细血色横线，沉降后展开 */
+#boot .bm-intro-hairline{
+  width:0;
+  height:1px;
+  margin-top:clamp(1.2rem,2.6vh,2rem);
+  background:linear-gradient(90deg,transparent,rgba(217,56,41,.55),transparent);
+  transition:width 1.6s cubic-bezier(.22,1,.36,1) .55s;
+}
+#boot.settled .bm-intro-hairline{width:min(320px,60vw)}
+/* 手机端：保留桌面版字距排版不变，只把标题放大、按钮收小 */
+@media (max-width:640px){
+  #boot .bm-intro-row-1,
+  #boot .bm-intro-row-2{font-size:30px}
+  #boot .bm-intro-enter{padding:.7rem 1.6rem}
+  #boot .bm-intro-enter-cn{font-size:1rem}
+}
+#boot .save-note,
+#boot .bar{
+  transition:opacity .45s ease;
+}
+#boot.settled .save-note,
+#boot.settled .bar{
+  opacity:0;
+}
+
+/* ===== 场景 ===== */
+#scene{position:relative;flex:0 0 var(--split);overflow:hidden;background:var(--night);
+  contain:layout style}
+/* 素材外扩 3% 再裁切：作图需避开四周约 5% 安全区，主体靠下 */
+/* .layer / .win / @keyframes fl 是两场景共用的公共层规则，已搬到 scenes/stage/stage.css */
+
+/* 落灰粒子 .ash / @keyframes fall → scenes/fx/ash.css（容器 .fx 的四层规则在 scenes/lens/lens.css） */
+
+/* ===== 场景公共变量（#scene 上，靠继承传给各模块） ===== */
+/* 颗粒强度/周期由 .grain 消费（scenes/lens/lens.css）；--breathe-* 与 .nm-breath/.nm-seep 目前无消费者，
+   按“只搬不改”原则原样保留，不在此次拆分范围内清理 */
+#scene{
+  --breathe-core:#7a2519;  /* 红光核心色(暗红) */
+  --breathe-outer:#38110d; /* 红光外围色(深褐红) */
+  --breathe-ms:12s;        /* 呼吸周期,数值越大越慢 */
+  --breathe-lo:.48;        /* 呼吸谷值(最暗) */
+  --breathe-hi:.85;        /* 呼吸峰值(最亮) */
+  --grain-o:.03;           /* 胶片颗粒强度 */
+  --grain-ms:.8s           /* 颗粒跳动周期 */
+}
+.nm-breath{animation:nm-breathe var(--breathe-ms) ease-in-out infinite}
+.nm-seep{animation:nm-seep calc(var(--breathe-ms)*2) ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes nm-breathe{0%,100%{opacity:var(--breathe-lo)}50%{opacity:var(--breathe-hi)}}
+@keyframes nm-seep{0%,100%{opacity:.14;transform:scaleX(1)}50%{opacity:.4;transform:scaleX(1.14)}}
+/* 颗粒 .grain 与暗角 .lens::after 已搬到 scenes/lens/lens.css */
+@media (prefers-reduced-motion:reduce){.nm-breath,.nm-seep,.grain{animation:none}}
+
+/* 地点读数/标记/静音开关/骰子托盘/底栏 已搬到 scenes/chrome/chrome.css */
+
+/* ===== 静音开关 / 骰子托盘 / 骰面样式 → scenes/chrome/chrome.css ===== */
+
+/* ===== 小队标签（图片版） ===== */
+/* 每张图按原始比例显示，不拉伸，队长图本来就更宽。
+   贴在左右分栏交界处：所有标签的“尾端”对齐到同一条竖线（--tail 抵消各图右侧的留白），尾端统一压进阅读区 --ov；
+   名字的水平中心统一落在分栏线左侧 --D 像素处（三张图的平整灰色区域恰好都落在这条竖线上，字不会压在网点上）。
+   第 1 个（“你”）用 leader，第 2 个用 second，第 3 个及以后都用 other；--k 是整体缩放，三张共用，保证粗细一致 */
+#squad{position:absolute;z-index:6;top:22px;left:var(--split);right:auto;width:0;padding:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+.tg{--k:.4;--ov:50;--D:49;position:relative;flex:none;white-space:nowrap;
+  width:calc(var(--w)*1px*var(--k));height:calc(var(--h)*1px*var(--k));
+  background:var(--img) center/100% 100% no-repeat;
+  transform:translateX(calc((var(--ov) + var(--tail))*1px*var(--k)));filter:drop-shadow(0 4px 6px rgba(0,0,0,.55));
+  color:#15120f;font-size:calc(36px*var(--k));letter-spacing:.14em;text-shadow:0 0 4px rgba(228,228,218,.6),0 1px 0 rgba(255,255,255,.2)}
+.tg i{position:absolute;left:calc((var(--w) - var(--ov) - var(--tail))*1px*var(--k) - var(--D)*1px);top:calc(var(--cy)*1px*var(--k));font-style:normal;padding-left:.14em;transform:translate(-50%,-50%) rotate(var(--tilt,0deg))}
+.tg.lead{font-size:calc(44px*var(--k));font-weight:600;--D:67} /* 队长名字单独左移：桌面端位置由 --D 决定（窄屏才用 --cx） */
+
+/* ===== 入口按钮 btn-31 / 底部工具栏 .dock / 时钟 .clock → scenes/chrome/chrome.css ===== */
+
+/* ===== 阅读页 =====
+   min-height:0 是 iOS 关键：窄屏 #app 是列向 flex，flex 子项的 min-height 默认 auto
+   （＝内容高度），少了这一行 WebKit 会把 #read 撑到整篇正文那么高、内部不产生滚动区，
+   于是手指划不动、只剩桌面端滚轮能走。同时显式声明滚动轴与触摸行为：
+   -webkit-overflow-scrolling:touch 唤醒 iOS 的惯性滚动，touch-action:pan-y 明确
+   只让竖向手势归滚动（横划留给翻页/选字），overscroll-behavior 掐掉链式回弹。 */
+#read{
+  position:relative;flex:1;overflow-y:auto;background:var(--paper);
+  min-height:0;min-width:0;
+  contain:layout style;
+  -webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  box-shadow:inset 26px 0 36px -18px rgba(0,0,0,.55);
+  /* 底部安全区（home indicator）由阅读区自己吃下：纸面照样铺到屏幕最底，
+     滚动到底的最后一行不被圆角横条压住。桌面/无刘海机型 env() = 0，不产生任何影响。 */
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+#flow{max-width:var(--read-width);margin:0 auto;padding:12vh 69px 30vh;font-size:var(--read-size);line-height:var(--read-leading)}
+
+/* ===== 滚动指示：工业面板做法 =====
+   原生滚动条只留占位、不着色（轨道与滑块全透明，仍然可以拖）；
+   右缘只画一条直角墨条，跟着滚动走。没有凹槽底色、没有数字、没有圆角、没有渐变。
+   内容区与这条槽之间保留 1px 深色分隔线。
+   滑块平时完全透明，滚动时 160ms 渐显，停手 900ms 后 320ms 淡出。 */
+:root{--groove-line:rgba(31,34,32,.22)}
+/* Chrome/Safari 走 ::-webkit-scrollbar：槽宽固定 12px，轨道与滑块全透明，仍可拖；
+   Firefox 不支持这个伪元素，才退回标准属性（thin + 双透明） */
+#read{scrollbar-width:auto}
+#sbody{scrollbar-width:none}
+@supports not selector(::-webkit-scrollbar){
+  #read{scrollbar-width:thin;scrollbar-color:transparent transparent}
+  #sbody{scrollbar-width:none}
+}
+#read::-webkit-scrollbar{width:12px;height:12px}
+#sbody::-webkit-scrollbar{width:0;height:0}
+#read::-webkit-scrollbar-track,#sbody::-webkit-scrollbar-track{background:transparent}
+#read::-webkit-scrollbar-thumb,#sbody::-webkit-scrollbar-thumb{
+  background:transparent;border:0;border-radius:0}
+#read::-webkit-scrollbar-corner,#sbody::-webkit-scrollbar-corner{background:transparent}
+
+/* 导轨：悬浮叠加在内容右缘，不占位、不挤文本；1px 分隔线落在内容区与槽的边界上 */
+#sbRail{position:fixed;right:0;z-index:31;pointer-events:none;display:none;
+  width:12px;box-sizing:border-box;border-left:1px solid var(--groove-line)}
+#sbRail.on{display:block}
+/* 测试版：视觉仍是 3px 常亮细条；命中靠 ::before 向左上下各扩一圈，手指能抓住 */
+#sbRail i{position:absolute;left:-1px;top:0;width:3px;background:var(--ink);border-radius:0;
+  opacity:1;pointer-events:auto;touch-action:none}
+#sbRail i::before{content:"";position:absolute;top:-12px;bottom:-12px;left:-18px;right:-8px}
+#sbRail.vis i{opacity:1}
+
+.ch{position:relative;margin-bottom:5rem}
+.ch.quiet{animation:none}
+.ch-body > p{opacity:0;transition:opacity 800ms linear}
+.ch-body.in > p{opacity:1}
+/* 前三行错峰淡入，第四行起与第三行同时；衔接文不属于正文，不参与 */
+.ch-body.in > p:nth-child(1){transition-delay:0ms}
+.ch-body.in > p:nth-child(2){transition-delay:150ms}
+.ch-body.in > p:nth-child(3){transition-delay:300ms}
+.ch-body.in > p:nth-child(n+4){transition-delay:300ms}
+.ch+.ch::before{content:"";position:absolute;top:-2.6rem;left:50%;width:44%;height:1px;margin-left:-22%;
+  background:linear-gradient(90deg,transparent,var(--ink-soft),transparent);opacity:.5}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.ch h2{font-weight:600;font-size:1.15em;line-height:1.5;letter-spacing:.1em;margin-bottom:1rem}
+.ch h2 span{display:block;font-size:.72em;font-weight:400;color:var(--mark);letter-spacing:.3em;margin-bottom:.35rem}
+.ch p{text-indent:2em;text-align:justify;margin-bottom:.3em}
+/* 行内对白：只改字体、字号、字重、颜色与左右留白 */
+.ch .dlg{
+  font-family:var(--dlg-serif);
+  font-size:21px;
+  font-weight:700;
+  line-height:inherit;
+  color:var(--dlg-ink);
+  padding:0 .3em;
+}
+.ch.back h2 span::after{content:"（补读）"}
+
+.orn{display:block;max-width:100%;margin:0 auto 1.4rem}
+
+/* 选项块：A/B/C 平级，骰子与此无关 */
+.slip{margin:0 0 5rem;padding:1.1rem 0 1.2rem 1.4rem;border-left:2px solid var(--paper-edge);animation:in .9s both}
+.slip p{text-indent:0;margin:0}
+.slip .q{font-size:1.06em;line-height:1.85;font-weight:700;padding-left:.9rem;border-left:2px solid var(--mark)}
+.opts{display:grid;gap:.5rem;margin-top:.95rem}
+.opts button{display:flex;gap:.9rem;align-items:baseline;text-align:left;padding:.55rem .8rem;
+  border:1px solid var(--paper-edge);border-radius:2px 8px 2px 8px;font-size:.92em}
+.opts button:hover:not(:disabled){border-color:var(--mark);background:#0000000d}
+.opts button:not(.opt-un){border-color:var(--mark);border-left-width:3px}
+.opts i{font-style:normal;color:var(--mark);font-weight:700}
+.opts button:disabled{opacity:.4}
+.opts button.chosen{opacity:1;border-color:var(--mark)}
+.opts .ol{flex:1}
+.opts .om{font-size:.7em;letter-spacing:.12em;color:var(--ink-soft);white-space:nowrap;opacity:.85}
+.opts button.opt-un{opacity:.6;border-style:dashed;background:transparent}
+.opts button.opt-un:hover{background:transparent;border-color:var(--paper-edge)}
+.opts button.opt-un i,.opts button.opt-un .ol{color:var(--ink-soft)}
+
+.ev{margin-top:1rem;font-size:.72em;letter-spacing:.1em;color:var(--ink-soft);display:flex;gap:.6em;align-items:baseline;flex-wrap:wrap}
+.ev .badge{border:1px solid currentColor;padding:.1em .5em;border-radius:2px}
+.ev.canon{color:#3f6b52}
+.ev.derived{color:var(--mark)}
+.ev.placeholder{color:var(--ink-soft)}
+.ev button{text-decoration:underline;text-underline-offset:3px;font-size:1em;letter-spacing:inherit}
+.ev blockquote[hidden]{display:none}
+.ev blockquote{margin:.4em 0 0;padding-left:.8em;border-left:2px solid currentColor;color:var(--ink-soft);flex-basis:100%}
+
+
+/* A 类衔接块：复述 + 衔接台词，明确标出来，不与原作正文混同 */
+.bridge{margin:.2rem 0 1.7rem;padding:.6rem 0 .6rem 1.05rem;border-left:2px dashed var(--ink-soft);
+  font-size:.88em;line-height:1.75;color:var(--ink-soft);animation:in .9s both}
+.bridge p{text-indent:0;margin:0}
+
+.text{margin:-3.5rem 0 5rem;animation:in 1s both;padding-left:1.1rem;border-left:3px solid var(--ink-soft)}
+.text p{text-indent:2em;text-align:justify}
+/* fx 只改叙述块外观，与骰子无关 */
+.text.fx-great{border-left-color:var(--lamp)}
+.text.fx-fail{border-left-color:var(--mark);opacity:.92}
+
+.cont{text-align:center;margin:-3rem 0 5rem}
+
+.end{text-align:center;margin:3rem 0;animation:in 1.4s both}
+.end h3{font-size:1.7em;letter-spacing:.5em;font-weight:600}
+.end p{text-indent:0!important;text-align:center!important;color:var(--ink-soft);font-size:.85em}
+.end.dead h3{color:var(--mark)}
+.end.dead .death-gap{margin-top:5.2em!important}
+/* 死亡页独占一屏：min-height 把前文整屏顶出视口，滚动只需对齐本节顶部，
+   顶部就不会再露出半行上文（此前按 scrollToNew 的 -90px 留白，正好露出那半行） */
+.end.dead{min-height:100vh;margin:0;box-sizing:border-box;
+  display:flex;flex-direction:column;align-items:center;justify-content:center}
+/* 死亡态把 #flow 底部那 30vh 留白收掉：滚动上限正好等于死亡页顶部，
+   既不会再露出上文，也不会出现「还能再往下滚一节」的空档 */
+#flow.is-dead{padding-bottom:0}
+.death-line{margin-top:1.6rem!important;text-indent:0!important;text-align:center!important;
+  color:var(--ink)!important;font-size:1.02em!important;line-height:1.9!important;opacity:.92}
+.btn{margin-top:1.4rem;padding:.5rem 1.6rem;border:1px solid var(--ink);letter-spacing:.3em;font-size:.8em}
+.btn:hover{background:var(--ink);color:var(--paper)}
+
+/* ===== 长文本折叠：超过 50 幕只留最新 50 幕，其余折起来 ===== */
+.folded{display:none}
+/* 上提 2.6rem = 幕间分割线的偏移量（.ch+.ch::before 的 top:-2.6rem），与全篇竖向节奏同拍 */
+.fold-more{text-align:center;margin:-2.6rem 0 5rem}
+/* 「加载更多」只是一行灰色小字：无边框、无背景，位置仍在文本区顶端 */
+.fold-more .btn{margin:0;padding:.15rem .5rem;border:0;background:none;
+  color:var(--ink-soft);font-size:.76em;letter-spacing:.16em;opacity:.85}
+.fold-more .btn:hover{background:none;color:var(--ink);opacity:1}
+.fold-more[hidden]{display:none}
+
+/* ===== 直达最末：图标按钮，无文字；浮在阅读区下方水平中间（APP 悬浮导航那样）
+       画面有动态特效时收起（.fx-off），特效结束再淡回 ===== */
+#toEnd{position:fixed;z-index:12;bottom:clamp(16px,2.6vh,28px);
+  left:calc(50% + var(--split) / 2);transform:translateX(-50%);
+  width:44px;height:44px;padding:0;display:grid;place-items:center;
+  border:1px solid rgba(31,34,32,.14);border-radius:50%;color:#2b2b28;
+  background:#fbfaf6;
+  box-shadow:0 6px 16px -8px rgba(0,0,0,.3),0 1px 3px -1px rgba(0,0,0,.14);
+  opacity:.94;transition:opacity .25s linear,background .2s linear,box-shadow .2s linear}
+#toEnd svg{width:17px;height:17px;display:block}
+#toEnd:hover{opacity:1;background:#fff;
+  box-shadow:0 8px 20px -8px rgba(0,0,0,.34),0 1px 3px -1px rgba(0,0,0,.16)}
+#toEnd.fx-off{opacity:0;pointer-events:none}
+#toEnd[hidden]{display:none}
+
+/* ===== 等待动画：Uiverse.io by Codecite · ld-ripple（动画本体原样保留） ===== */
+/* 固定在阅读区范围内：跟随视口，不随正文滚动跑掉 */
+#loading{position:fixed;inset:0 0 0 var(--split);z-index:6;display:none;place-items:center;pointer-events:none;
+  background:color-mix(in srgb, var(--paper) 82%, transparent)}
+#loading.on{display:grid}
+
+.ld-ripple {
+  transform: scale(1.35);
+  position: relative;
+  width: 80px;
+  height: 80px;
+}
+
+.ld-ripple div {
+  position: absolute;
+  top:4px;left:4px;width:72px;height:72px;
+  border: 4px solid var(--mark);
+  opacity: 0;
+  border-radius: 50%;
+  transform:scale(0);
+  animation: ld-ripple 1s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+.ld-ripple div:nth-child(2) {
+  animation-delay: -0.5s;
+}
+
+@keyframes ld-ripple {
+  0% {
+    transform:scale(0);
+    opacity: 0;
+  }
+
+  4.9% {
+    transform:scale(0);
+    opacity: 0;
+  }
+
+  5% {
+    transform:scale(0);
+    opacity: 1;
+  }
+
+  100% {
+    transform:scale(1);
+    opacity: 0;
+  }
+}
+
+/* ===== 死亡演出：四周血色向中心侵入（动画由 JS 驱动，见 runDeathVeil） ===== */
+#deathVeil{
+  position:fixed;inset:0;z-index:10;
+  pointer-events:none;
+  overflow:hidden;
+}
+
+#flow{position:relative;z-index:11}
+
+/* ===== 死亡演出 · CRT 屏幕质感 =====
+   独立覆盖层，Layer 顺序：主视图（#scene / #flow / #squad / #deathVeil ≤ 11）
+   → 本层（20）→ 菜单 #sheet（30）。所以暗化与弧边只压在画面上，菜单不受影响。
+   不碰主视图本身的渲染：只在上面盖一层，暗角 + 弧边 + 一点镜面压暗。
+   不加扫描线、噪点、闪屏、故障字 */
+#deathCrt{
+  position:fixed;inset:0;z-index:20;pointer-events:none;
+  opacity:0;transition:opacity 5s ease;
+  /* 曲线：brightness 抬白点、contrast 压出陡 S，
+     中调以上被推到削顶（中心过曝成白），暗部被压得更沉 */
+  /* 曲线：走 index.html 里的 #deathTone（feComponentTransfer 查表），
+     中调抬亮、黑场压到 0、白场提前削顶 —— 中心过曝成白，四周沉下去 */
+  -webkit-backdrop-filter:url(#deathTone);
+  backdrop-filter:url(#deathTone);
+}
+/* 暗角层：椭圆渐变单独成层，先放大到画面外（inset 负值），再整体高斯模糊，
+   渐变的堆栈边界和椭圆轮廓都被糊开，肉眼看不出边界在哪 */
+#deathCrt::before{
+  content:"";position:absolute;inset:-3vmin;pointer-events:none;
+  background:
+    radial-gradient(ellipse 120% 120% at 50% 50%,
+      rgba(0,0,0,0) 28%,
+      rgba(0,0,0,.02) 40%,
+      rgba(0,0,0,.10) 48%,
+      rgba(0,0,0,.86) 55%,
+      rgba(0,0,0,1) 62%);
+  filter:blur(2.2vmin);
+}
+#deathCrt.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#deathCrt{transition:none}}
+
+/* ===== 抽屉 ===== */
+#sheet{position:fixed;z-index:30;top:0;bottom:0;right:0;width:min(520px,100%);background:var(--paper);
+  --sx-title:1.4em;
+  box-shadow:-20px 0 50px #000a;transform:translateX(102%);transition:transform .45s cubic-bezier(.2,.8,.2,1);
+  display:flex;flex-direction:column;font-size:15px}
+#sheet.open{transform:none}
+/* 关上的抽屉只在屏外：彻底不吃触摸，免得老机型/圆整误差把它算进命中 */
+#sheet:not(.open){pointer-events:none}
+#sheet header{position:relative;display:flex;justify-content:space-between;align-items:center;
+  padding:16px 26px 12px;min-height:98px;overflow:hidden}
+
+/* 标题栏副标签（#001 / SCENES / SET / OUT）：Chakra Petch 700。
+   字库复用 anchors/fonts/chakra-petch-error.ttf —— 文件名里的 Error 是当初用途，name 表实为
+   Chakra Petch / Bold（700），SIL OFL，cmap 覆盖完整 ASCII（# / 0-9 A-Z），不含中文，所以只给这些拉丁小字用。
+   落点：三者同一条 10px 小字行，文字顶边 y=15，header 的 padding-top 由 16 起算 → 整行压在顶部留白带里，
+   与下方控件（标题墨迹 y44 起、loader 图标 y35 起）保留净空；header 是 overflow:hidden，不会外溢。 */
+@font-face{
+  font-family:"Chakra Petch";
+  src:url("../anchors/fonts/chakra-petch-error.ttf") format("truetype");
+  font-weight:700;
+  font-style:normal;
+  font-display:swap;
+}
+.sx-note{position:absolute;font-family:"Chakra Petch","DIN Alternate",var(--serif);font-weight:700;
+  font-size:10px;line-height:1;letter-spacing:.1em;white-space:nowrap;color:var(--dust);
+  pointer-events:none}
+/* ① 编号：左沿对齐标题左沿（padding-left 26），字号与标题（21px）差一档。
+   两份文案按抽屉态互斥：幕索引 = 001 / SCENES，馆藏室（has-eye）= 002 / VAULT。
+   纯 CSS 显隐，跟随标题文案走，不需要 JS 参与 */
+.sx-note-idx,.sx-note-vault{left:26px;top:15px}
+.sx-note-vault{display:none}
+#sheet.has-eye .sx-note-idx{display:none}
+#sheet.has-eye .sx-note-vault{display:block}
+/* ② 记忆锚点入口：挂在按钮盒（52×52，盒顶 y25）内 10px 之上；按钮隐藏时一起走 */
+.sx-note-set{top:-10px;left:50%;transform:translateX(-50%);font-size:9px}
+/* ③ 关闭键：挂在 .sx（36×40，盒顶 y31）内 16px 之上，与 ② 同一行；两圈之间只剩 4.5px 缝，故再收一档 */
+.sx-note-out{top:-16px;left:50%;transform:translateX(-50%);font-size:9px}
+
+/* 幕索引标题 + 计数器：计数器就挂在 h2 里，天然同一行；font-size:1.3em 即「标题字号 × 1.3」。
+   机制照搬参考稿（Desktop/计数器.html）：digit-window 裁切 + digit-strip 十格纵向排列，
+   每格步进 10%，落位靠 transform 的 .12s cubic-bezier(.22,1,.36,1) 过渡。
+   与参考稿的差别只有两处：窗口留到 1.16em（1em 会把字形上下切掉）、配色按纸面调 */
+.sx-head{display:flex;align-items:baseline;min-width:0}
+#sheet h2{font-size:var(--sx-title);letter-spacing:.3em;white-space:nowrap}
+/* 字号：数字字号＝标题字号 × 1.3（1em 就是标题字号） */
+.sx-count{display:none;font-size:1.3em;line-height:1;letter-spacing:0;font-weight:500;
+  font-variant-numeric:tabular-nums;color:var(--mark);font-family:var(--serif);
+  vertical-align:baseline
+}
+#sheet:not(.has-eye) .sx-count{display:inline-flex;align-items:baseline}
+/* 波浪线：参考稿的 ~ 前缀，墨黑、比数字粗一档，不跟着数字变红 */
+.sx-count .tilde{color:var(--ink);font-weight:700;margin-right:.04em}
+.sx-count .digit-window{position:relative;height:1.16em;overflow:hidden}
+.sx-count .digit-strip{display:flex;flex-direction:column;will-change:transform;
+  transition:transform .12s cubic-bezier(.22,1,.36,1)}
+.sx-count .digit-strip span{display:block;height:1.16em;line-height:1.16em;text-align:center}
+/* 打开抽屉的那一次定位：关掉过渡，数字直接落位 */
+.sx-count.no-roll .digit-strip{transition:none}
+@media (prefers-reduced-motion:reduce){.sx-count .digit-strip{transition:none}}
+
+/* 馆藏室标题栏的眼球（Uiverse.io by 0xnihilism，MIT）——照截图：放大、上沿被标题栏裁掉 */
+.sx-eye{position:absolute;left:50%;top:-44px;transform:translateX(-50%);display:none;
+  width:150px;height:88px;background:var(--paper);border:4px solid #000;border-radius:50%;
+  overflow:hidden;box-shadow:0 0 20px rgba(255,0,0,.2),0 0 30px rgba(255,255,255,.1);
+  animation:sx-blink 6s infinite}
+#sheet.has-eye .sx-eye{display:block}
+.sx-eye-inner{position:absolute;top:50%;left:50%;width:125px;height:125px;background:var(--paper);
+  border-radius:50%;transform:translate(-50%,-50%);overflow:hidden}
+.sx-iris{position:absolute;top:50%;left:50%;width:75px;height:75px;border-radius:50%;
+  background:radial-gradient(circle,#1a1a1a 0%,#4a4a4a 100%);transform:translate(-50%,-50%);
+  animation:sx-look 4s infinite}
+.sx-pupil{position:absolute;top:50%;left:50%;width:31px;height:31px;background:#000;border-radius:50%;
+  transform:translate(-50%,-50%);box-shadow:0 0 10px rgba(255,0,0,.5)}
+@keyframes sx-blink{
+  0%,95%,100%{transform:translateX(-50%) scaleY(1)}
+  97%{transform:translateX(-50%) scaleY(.06)}
+}
+@keyframes sx-look{
+  0%,100%{transform:translate(-50%,-50%)}
+  25%{transform:translate(-70%,-50%)}
+  50%{transform:translate(-30%,-50%)}
+  75%{transform:translate(-70%,-50%)}
+}
+
+/* 关闭键：Uiverse.io by Shubh0408（三条线，点一下收成叉） */
+.sx{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:36px;height:40px}
+.sx input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+.sx-bar{display:block;width:50%;height:2px;background:var(--ink);border-radius:2px;
+  transform-origin:left center;transition:transform .3s,opacity .3s}
+.sx-bar.b1{transform:translateY(7.2px)}
+.sx-bar.b2{transform-origin:center}
+.sx-bar.b3{transform:translateY(-7.2px)}
+.sx input:checked ~ .b1{transform:translateY(7.2px) rotate(-45deg)}
+.sx input:checked ~ .b2{opacity:0}
+.sx input:checked ~ .b3{transform:translateY(-7.2px) rotate(45deg)}
+
+/* 标题栏右侧工具组：记忆锚点入口 + 关闭键，右对齐成一列（不留间隙，入口正好落在关闭键左侧那块空位） */
+.sx-tools{display:flex;align-items:center;gap:0}
+/* 记忆锚点入口：关闭键左侧那块空位，命中区 52×52。显隐纯 CSS：
+   抽屉开着且不是馆藏室（has-eye 那格留给眼球）时才出现，不需要 JS 切类 */
+.sx-anchor{position:relative;display:none;align-items:center;justify-content:center;width:52px;height:52px;
+  color:var(--ink)}
+#sheet.open:not(.has-eye) .sx-anchor{display:flex}
+/* 入口图形：双环点线 loader（Uiverse.io by Juanes200122）——结构与动画照抄，
+   只做两件事：尺寸收到 32px（原 48px 会顶满 52px 命中区）、配色分开接：
+   外环用旁边关闭键那颗墨黑 --ink（不跟 hover 变色），内环改用 #941912 */
+.sx-anchor .loader{position:relative;display:inline-block;width:32px;height:32px;
+  box-sizing:border-box;border:2px solid var(--ink);border-style:solid solid dotted dotted;
+  border-radius:50%;animation:nm-anchor-spin 2s linear infinite}
+.sx-anchor .loader::after{content:"";position:absolute;inset:0;margin:auto;box-sizing:border-box;
+  width:16px;height:16px;border:2px dotted #941912;border-style:solid solid dotted;
+  border-radius:50%;animation:nm-anchor-spin-back 1s linear infinite}
+@keyframes nm-anchor-spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+@keyframes nm-anchor-spin-back{0%{transform:rotate(0)}100%{transform:rotate(-360deg)}}
+@media (prefers-reduced-motion:reduce){.sx-anchor .loader,.sx-anchor .loader::after{animation:none}}
+/* 入口的加载/运行失败提示（由 anchors/entry.js 现建）：贴入口下方，四秒后自己收 */
+.sx-anchor-tip{position:absolute;right:26px;top:74px;z-index:2;margin:0;padding:5px 10px;
+  font-size:12px;letter-spacing:.08em;color:var(--paper);background:var(--mark);
+  border-radius:2px;pointer-events:none;opacity:0;transition:opacity .2s}
+.sx-anchor-tip.on{opacity:1}
+
+
+.tabs{display:flex;gap:18px;padding:0 26px;border-bottom:1px solid var(--paper-edge)}
+.tabs button{padding:8px 0;color:var(--ink-soft);letter-spacing:.15em;border-bottom:2px solid transparent}
+.tabs .on{color:var(--ink);border-color:var(--mark)}
+#sbody{flex:1;overflow:auto;padding:18px 26px 40px;
+  /* 同 #read：抽屉是列向 flex 的滚动子项，缺 min-height:0 会被内容撑开 */
+  min-height:0;min-width:0;
+  -webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+/* 标题栏下的遮罩带：滚动时盖住钻到标题下面的半行，让标题栏的视觉高度不随滚动变化。
+   宽度就是 --mask-h 一个数，要加宽改这一个值；margin-top 自动跟着抵消，流里不占位置。
+   top 固定 -18px（= 列表上内边距）：sticky 的吸附点在内容盒顶，往上挪一个内边距才盖到标题栏下沿。 */
+#sbody{--mask-h:21px}
+#sbody::before{content:"";display:block;position:sticky;top:-18px;z-index:1;
+  height:var(--mask-h);margin-top:calc(-1 * var(--mask-h));
+  background:var(--paper);pointer-events:none}
+.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px dashed var(--paper-edge)}
+/* 计数联动只落在标题上（.rl）：右侧的已读 / 未读 / 重选不参与，颜色与位置都不动 */
+.row > .rl{display:flex;align-items:center;gap:10px;min-width:0;
+  color:var(--ink-soft);transition:color .3s,transform .3s}
+.row .dot{flex:0 0 auto;width:6px;height:6px;border-radius:50%;background:transparent;transition:background-color .3s}
+.row.now > .rl{color:var(--ink);font-weight:500;transform:translateX(6px)}
+.row.now .dot{background:var(--mark)}
+@media (prefers-reduced-motion:reduce){.row > .rl{transition:none}}
+.row small,.card small{color:var(--ink-soft);font-size:.8em}
+.st{color:var(--ink-soft);font-size:.85em;white-space:nowrap}
+.st.sk{color:var(--mark)}
+.st.re{color:var(--mark);text-decoration:underline;text-underline-offset:3px}
+.st.re:hover{color:var(--ink)}
+.card{margin-bottom:18px;padding:14px 16px;background:#0001;border-radius:2px 10px 3px 8px;line-height:1.8}
+.card blockquote{margin:.5rem 0;padding-left:.8rem;border-left:2px solid var(--ink-soft);color:var(--ink-soft)}
+.card .ph{color:var(--mark);font-size:.8em;margin-right:.5em}
+.card .reply{white-space:pre-line}
+.card.target{outline:2px solid var(--mark);outline-offset:2px}
+
+/* ===== 档案每栏内部的三状态（卡面：只留正面，翻转与卡背已移除） ===== */
+.arc-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 10px}
+/* 底色、描边、圆角全部落在按钮本身，内层只负责布局：卡面与外层描边的圆角半径一致，四角不漏白边。
+   上边距抬到 6px 是给 1.5px 描边让位，避免被 #sbody::before 那层顶部渐隐压掉卡顶 */
+.arc-card{position:relative;display:block;height:108px;padding:0;
+  border:1.5px solid var(--paper-edge);border-radius:6px;background:rgba(255,255,255,.62);
+  background-clip:padding-box;overflow:hidden;text-align:left;
+  transition:background .18s ease, border-color .18s ease, border-width .18s ease}
+.arc-face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+  padding:13px 13px 14px}
+/* 卡面右上角的散热槽装饰：条纹沿用中性墨色层次，选中时转成 --mark */
+.arc-face::after{content:"";position:absolute;top:12px;right:11px;width:26px;height:8px;border-radius:1px;
+  pointer-events:none;
+  background:repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px)}
+.arc-card.on{background:rgba(255,255,255,.95);border-color:var(--mark);border-width:2px}
+.arc-card.on .arc-face::after{
+  background:repeating-linear-gradient(90deg,var(--mark) 0 2px,transparent 2px 4px);opacity:.75}
+.arc-head{display:flex;flex-direction:column;gap:3px;padding-right:32px}
+.arc-code{font-family:"Chakra Petch","DIN Alternate",var(--serif);font-weight:700;
+  font-size:10px;line-height:1;letter-spacing:.1em;color:var(--dust)}
+.arc-k{font-size:.82em;letter-spacing:.1em;color:var(--ink-soft)}
+/* 卡面计数：数字改用系统工业字（DIN Alternate，macOS 自带；依次回落 DIN Condensed /
+   Helvetica Neue），标签「待解锁」与其它正文仍走宋体。只换数字，不动字号与排版 */
+.arc-num{font-size:2.2em;font-weight:700;line-height:1;letter-spacing:.02em;
+  font-family:"DIN Alternate","DIN Condensed","Helvetica Neue",Arial,sans-serif;
+  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.arc-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.arc-ico{position:static;width:26px;height:26px;opacity:.32}
+.arc-ico svg{display:block;width:100%;height:100%;fill:currentColor}
+.arc-sub{margin:0 0 12px}
+.arc-note{padding:18px 4px;color:var(--ink-soft);line-height:1.9}
+.arc-note b{color:var(--ink);font-size:1.15em}
+.arc-item{display:block}
+.arc-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.arc-meta-head{display:flex;align-items:baseline;gap:8px;min-width:0}
+.arc-tag{font-size:.75em;color:var(--mark);letter-spacing:.1em}
+.arc-title{font-weight:600}
+.arc-url{margin-top:6px}
+
+/* ===== 纪念资料：邮票卡（翻转结构仍是 Uiverse.io by ElSombrero2 的翻转卡；
+   版面照邮品样式搬：齿孔纸边 + 黑芯 + 烫金细框 + 防伪斜纹 + 同心圆星徽 + 字距拉开的铭文） ===== */
+.mem-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;
+  /* 翻面时 3D 投影会往上下各外扩十几像素，压在 #sbody::before 那层顶部渐隐下面会被裁掉顶端；
+     卡片抬到渐隐层之上（只影响这一栏，滚动渐隐对清单类内容照旧） */
+  position:relative;z-index:2}
+/* 齿孔与留白的尺度：不写死像素，按卡片宽高整除（横向 19 齿、纵向 25 齿），
+   齿距 = 100%/齿数，缩放时自动对齐，首尾不会各缺一截 */
+.mem-card{--perf-r:4.5px;--perf-band:10px;--perf-pad:11px;--perf-tiles-x:19;--perf-tiles-y:25;
+  --stamp-paper:#f6f3ea;--stamp-ink:#131313;--stamp-foil:#c8a44a;--stamp-foil-hi:#f6e2a8;
+  --stamp-noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.16'/%3E%3C/svg%3E");
+  overflow:visible;width:100%;aspect-ratio:190/254;perspective:1000px}
+.mem-content{position:relative;width:100%;height:100%;transform-style:preserve-3d;
+  transition:transform 300ms;border-radius:6px}
+.mem-card:hover .mem-content{transform:rotateY(180deg)}
+/* 两张面都是邮票纸：近白纸色 + 纸纤维噪点 + 四边半圆齿孔遮罩（径向渐变重复，与邮品纸边同法）
+   齿距按 100%/齿数 算，横向纵向各自整除；四角不圆角，遮罩自己就是外形 */
+.mem-back,.mem-front{position:absolute;inset:0;width:100%;height:100%;border-radius:0;overflow:hidden;
+  background-color:var(--stamp-paper);color:#fff;
+  background-image:var(--stamp-noise);
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  /* 投影跟着齿孔轮廓走（drop-shadow 沿遮罩外形投），不再用圆角矩形投影 */
+  filter:drop-shadow(0 3px 5px rgba(0,0,0,.28));
+  -webkit-mask-image:
+    radial-gradient(circle at 50% 0,transparent var(--perf-r),#000 calc(var(--perf-r) + .5px)),
+    radial-gradient(circle at 50% 100%,transparent var(--perf-r),#000 calc(var(--perf-r) + .5px)),
+    radial-gradient(circle at 0 50%,transparent var(--perf-r),#000 calc(var(--perf-r) + .5px)),
+    radial-gradient(circle at 100% 50%,transparent var(--perf-r),#000 calc(var(--perf-r) + .5px)),
+    linear-gradient(#000,#000);
+  -webkit-mask-size:
+    calc(100% / var(--perf-tiles-x)) var(--perf-band),
+    calc(100% / var(--perf-tiles-x)) var(--perf-band),
+    var(--perf-band) calc(100% / var(--perf-tiles-y)),
+    var(--perf-band) calc(100% / var(--perf-tiles-y)),
+    calc(100% - (var(--perf-band) - 2px) * 2) calc(100% - (var(--perf-band) - 2px) * 2);
+  -webkit-mask-position:top left,bottom left,top left,top right,center center;
+  -webkit-mask-repeat:repeat-x,repeat-x,repeat-y,repeat-y,no-repeat;
+  mask-image:
+    radial-gradient(circle at 50% 0,transparent var(--perf-r),#000 calc(var(--perf-r) + .5px)),
+    radial-gradient(circle at 50% 100%,transparent var(--perf-r),#000 calc(var(--perf-r) + .5px)),
+    radial-gradient(circle at 0 50%,transparent var(--perf-r),#000 calc(var(--perf-r) + .5px)),
+    radial-gradient(circle at 100% 50%,transparent var(--perf-r),#000 calc(var(--perf-r) + .5px)),
+    linear-gradient(#000,#000);
+  mask-size:
+    calc(100% / var(--perf-tiles-x)) var(--perf-band),
+    calc(100% / var(--perf-tiles-x)) var(--perf-band),
+    var(--perf-band) calc(100% / var(--perf-tiles-y)),
+    var(--perf-band) calc(100% / var(--perf-tiles-y)),
+    calc(100% - (var(--perf-band) - 2px) * 2) calc(100% - (var(--perf-band) - 2px) * 2);
+  mask-position:top left,bottom left,top left,top right,center center;
+  mask-repeat:repeat-x,repeat-x,repeat-y,repeat-y,no-repeat}
+.mem-back{display:flex;align-items:center;justify-content:center}
+/* 转动描边：原来的 5s 线性流光，画法、时长、落位一字未改——在齿孔内的纸边一圈上转 */
+.mem-back::before{position:absolute;content:' ';display:block;width:150px;height:170%;
+  background:linear-gradient(90deg,transparent,#ffd479,#ffd479,#ffd479,#ffd479,transparent);
+  animation:mem-spin 5000ms infinite linear}
+/* 邮票芯：黑底 + 烫金外框 + 内细线 + 防伪斜纹，inset 就是齿孔内的留白 */
+.mem-back-content{position:absolute;inset:var(--perf-pad);width:auto;height:auto;
+  padding:8px 9px 7px;border-radius:2px;
+  background-color:var(--stamp-ink);
+  background-image:repeating-linear-gradient(45deg,rgba(200,164,74,.085) 0 1px,transparent 1px 5px);
+  border:1px solid var(--stamp-foil);
+  box-shadow:inset 0 0 0 1px rgba(200,164,74,.34);
+  color:var(--stamp-foil);
+  font-family:Georgia,"Times New Roman",var(--serif);
+  display:flex;flex-direction:column;justify-content:space-between}
+.stamp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;
+  padding-bottom:5px;border-bottom:1px solid rgba(200,164,74,.42)}
+.stamp-head-l{display:flex;flex-direction:column;gap:3px;min-width:0}
+.stamp-kicker{font-size:7.5px;line-height:1;letter-spacing:.16em;color:rgba(200,164,74,.82);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stamp-title{font-family:var(--serif);font-size:13px;line-height:1.3;letter-spacing:.14em;
+  color:var(--stamp-foil-hi);text-shadow:0 1px 0 rgba(0,0,0,.55);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.stamp-head-r{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:0 0 auto}
+.stamp-denom{display:flex;align-items:center;gap:3px;font-size:19px;font-weight:700;line-height:1;
+  background:linear-gradient(135deg,#b8892d,#f5d782 32%,#fff8dc 48%,#d4af37 72%,#8f6517);
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:transparent;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.55))}
+.stamp-star{width:11px;height:11px;flex:0 0 auto;fill:var(--stamp-foil-hi)}
+.stamp-foil-note{font-size:7px;line-height:1;letter-spacing:.14em;color:rgba(200,164,74,.78)}
+.stamp-art{flex:1 1 auto;min-height:0;display:block;width:100%;color:var(--stamp-foil);opacity:.95}
+.stamp-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;
+  padding-top:5px;border-top:1px solid rgba(200,164,74,.42);
+  font-size:7.5px;line-height:1;letter-spacing:.14em;color:rgba(200,164,74,.82)}
+/* 背面（详情面）也是邮票纸的近白色；内部面板沿用原样 */
+.mem-front{transform:rotateY(180deg);background-color:var(--stamp-paper);color:var(--stamp-ink)}
+.mem-front-content{position:absolute;inset:0;padding:10px;display:flex;flex-direction:column;
+  justify-content:space-between}
+/* 背面邮戳：纯图案，不接指针、不参与动效（日戳 + 波浪核销线，落纸下方空白处，略斜） */
+.mem-postmark{position:absolute;right:6px;bottom:8px;width:132px;pointer-events:none;
+  color:#3b342a;opacity:.46;transform:rotate(-8deg);transform-origin:70% 70%}
+.mem-postmark svg{display:block;width:100%;height:auto}
+.mem-postmark text{font-family:ui-monospace,Menlo,Consolas,monospace}
+.mem-badge{width:fit-content;padding:2px 10px;border-radius:10px;font-size:.72em;letter-spacing:.06em;
+  color:#fff;background-color:#00000055;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.mem-desc-box{width:100%;padding:10px;border-radius:5px;
+  background-color:#00000099;
+  backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.mem-title{font-size:.86em;font-weight:600;line-height:1.5}
+.mem-desc{color:#ffffffcc;font-size:.78em;line-height:1.7;margin-top:4px;overflow:hidden}
+.mem-footer{color:#ffffff88;margin-top:6px;font-size:.68em;word-break:break-all}
+@keyframes mem-spin{0%{transform:rotateZ(0deg)}100%{transform:rotateZ(360deg)}}
+@media (prefers-reduced-motion:reduce){
+  .mem-back::before{animation:none}
+  .mem-content{transition:none}
+}
+@media (max-width:820px){
+  .arc-num{font-size:1.9em}
+}
+
+/* ===== 窄屏（竖屏）：上场景 / 下阅读，保持桌面端排版关系并按比例缩放 ===== */
+@media (max-width:820px){
+  #app{flex-direction:column}
+  /* 场景高度改按 #app 的百分比算，并声明为尺寸容器供内部控件按比例缩放 */
+  #scene{flex:0 0 38vh;flex:0 0 38%;min-height:0;container-type:size}
+
+  /* 左列：地点 → 静音 → 骰子 → 索引按钮 */
+  .place{
+    left:16px;top:clamp(10px,4cqh,18px);
+    font-size:clamp(13px,5.2cqh,16px);letter-spacing:.2em
+  }
+  .place small{margin-top:clamp(3px,1.2cqh,6px);font-size:clamp(11px,4cqh,13px)}
+
+  .snd{
+    left:14px;top:clamp(50px,21cqh,78px);
+    width:clamp(36px,13cqh,46px);height:clamp(36px,13cqh,46px)
+  }
+  .snd .play{width:12px;height:14px}
+
+  #tray{
+    left:16px;right:auto;
+    bottom:clamp(60px,23cqh,82px);gap:clamp(8px,2.8cqh,12px)
+  }
+  .die{
+    width:clamp(46px,18cqh,62px);height:clamp(46px,18cqh,62px);
+    padding:clamp(7px,2.5cqh,11px);border-radius:clamp(11px,3.8cqh,15px)
+  }
+  .die b{width:clamp(8px,2.8cqh,11px);height:clamp(8px,2.8cqh,11px)}
+  .die .q{font-size:clamp(20px,7.5cqh,26px)}
+  #dres{font-size:clamp(12px,4.4cqh,15px);padding-left:6px}
+
+  /* 底栏：左索引按钮 + 右时钟（加大常用按钮尺寸与字号） */
+  .dock{left:16px;right:16px;bottom:clamp(10px,3.6cqh,16px);gap:clamp(8px,2.4cqw,12px)}
+  .dock .btn-31{
+    padding:clamp(8px,2.8cqh,11px) clamp(14px,4.2cqw,20px);
+    font-size:clamp(13.5px,5.2cqh,16px);letter-spacing:.16em;
+    white-space:nowrap
+  }
+  .clock{padding:clamp(4px,1.5cqh,7px) clamp(9px,2.6cqw,12px)}
+  .clock b{font-size:clamp(15px,5.6cqh,18px)}
+  .clock b::before{width:5px;height:5px;margin-top:-2.5px;right:calc(100% + 9px)}
+  .clock span{font-size:clamp(10px,3.4cqh,12px)}
+
+  /* 中间：区域标记（允许折行折叠，并将靠下的「公司」上移右移以避开骰子） */
+  .pin{
+    font-size:clamp(11px,4.3cqh,14px);gap:5px;
+    max-width:7.5em;line-height:1.28;white-space:normal;word-break:break-word
+  }
+  .pin::before{flex:0 0 auto;width:clamp(6px,2cqh,7px);height:clamp(6px,2cqh,7px)}
+  #pins .pin:nth-child(1){margin-top:clamp(-52px,-16cqh,-34px);margin-left:clamp(10px,4cqw,20px)}
+
+  /* 右上：小队标签等比缩放 */
+  #squad{left:auto;right:10px;top:clamp(10px,3.6cqh,14px)}
+  .tg{--k:.27;transform:none}
+  .tg i{left:calc(var(--cx)*1px*var(--k))}
+
+  #loading{inset:38vh 0 0 0;inset:38% 0 0 0}
+  #flow{padding:6vh 22px 24vh;--read-size:17px}
+  #read{box-shadow:inset 0 14px 20px -12px #0008}
+  /* 窄屏阅读区上边距只有 6vh，上提量跟着收，别把「加载更多」顶到纸页边上 */
+  .fold-more{margin-top:-1.25rem}
+  /* 窄屏阅读区通栏，悬浮按钮直接居中于视口 */
+  #toEnd{left:50%}
+  /* 窄屏降耗（审计 P1）：时钟/邮票卡去 backdrop 模糊，留半透纯色，减少滚动期离屏合成 */
+  .clock{background:rgba(0,0,0,.45)}
+  .clock b,.clock span{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .mem-badge,.mem-desc-box{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+/* 横屏（宽 ≤820 且高度小）：用回左右 row 布局，按矮屏高度等比缩放并避让左侧挖孔 */
+@media (max-width:820px) and (orientation:landscape) and (max-height:500px){
+  #app{flex-direction:row}
+  #scene{flex:0 0 var(--split);container-type:size}
+  #loading{inset:0 0 0 var(--split)}
+
+  .place{left:max(16px,env(safe-area-inset-left,0px));top:clamp(10px,3.5cqh,16px)}
+  .snd{left:max(14px,env(safe-area-inset-left,0px));top:clamp(50px,19cqh,74px)}
+  #tray{
+    left:max(16px,env(safe-area-inset-left,0px));right:auto;
+    bottom:clamp(58px,18cqh,72px);gap:8px
+  }
+  .die{
+    width:clamp(44px,15cqh,56px);height:clamp(44px,15cqh,56px);
+    padding:clamp(7px,2.2cqh,10px);border-radius:clamp(10px,3.4cqh,14px)
+  }
+  .die b{width:clamp(7px,2.5cqh,10px);height:clamp(7px,2.5cqh,10px)}
+  .die .q{font-size:clamp(18px,6.5cqh,24px)}
+  #pins .pin:nth-child(1){margin-top:clamp(-58px,-16cqh,-40px);margin-left:clamp(14px,5cqw,26px)}
+
+  .dock{
+    left:max(16px,env(safe-area-inset-left,0px));right:10px;
+    bottom:clamp(8px,2.6cqh,12px);gap:clamp(6px,2cqw,10px)
+  }
+  .dock .btn-31{
+    padding:clamp(8px,2.8cqh,11px) clamp(14px,4.2cqw,20px);
+    font-size:clamp(13.5px,5.2cqh,16px);letter-spacing:.16em;
+    white-space:nowrap;flex-shrink:0
+  }
+  .dock .btn-31 .text{letter-spacing:inherit}
+  .clock{padding:clamp(3px,1.1cqh,5px) clamp(6px,2cqw,9px);white-space:nowrap;flex-shrink:0}
+  .clock b{font-size:clamp(13px,4.4cqh,16px)}
+  .clock b::before{width:4px;height:4px;margin-top:-2px;right:calc(100% + 7px)}
+  .clock span{font-size:clamp(9px,2.7cqh,10.5px);letter-spacing:.04em}
+
+  #flow{padding:12vh 40px 30vh}
+  #toEnd{left:calc(50% + var(--split) / 2)}
+  #squad{left:var(--split);right:auto;top:clamp(10px,3.5cqh,20px)}
+  #squad .tg{--k:.28;transform:translateX(calc((var(--ov) + var(--tail))*1px*var(--k)))}
+  #squad .tg i{left:calc((var(--w) - var(--ov) - var(--tail))*1px*var(--k) - var(--D)*0.7*1px)}
+  #squad .tg.lead{--D:67}
+}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== 末路 · 血色地平线（公路场景）已整体搬到 scenes/stage/road.css =====
+   场景 DOM 由 scenes/stage/road.js 生成，切换器在 scenes/stage/stage.js。
+   .layer 公共层规则（外扩 3%、svg 铺满、.win 窗灯）留在本文件，两场景共用。 */
+

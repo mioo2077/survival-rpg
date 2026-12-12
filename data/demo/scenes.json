@@ -1,0 +1,10 @@
+{
+ "notice": "场景/天气静态配置。当前只声明默认场景与天气，不做任何剧情推断；byChapter/byFloor 留空，未来由剧情数据填充。",
+ "scene": "road",
+ "weather": {
+  "kind": "ash",
+  "count": 26
+ },
+ "byChapter": {},
+ "byFloor": {}
+}

@@ -1,0 +1,119 @@
+/* ============================================================
+   STAGE · 公路场景（纯 CSS 渐变伪造）
+   source: Desktop/公路.html — 选择器已按 .road 作用域收拢，keyframes 由 nm-breathe 改名 rs-breathe
+   结构约定：.stage[data-scene="road"] > .road > .layer(×4) > .rs-*
+   - .layer 的三层嵌套是尺寸计算的一部分（.layer 外扩 3%，.rs-* 的百分比以 .layer 为基准），不要压平
+   - 比例修正依赖 .road 上的 container-type:size（cqh 基准），不要上提到 .stage
+   ============================================================ */
+
+/* 原稿是全屏（≈4:3/16:9 宽画幅）；这里落进 42vw 的窄高竖栏，凡是"横向按容器宽度算"的
+   几何都会被横向压缩。所以 .road 声明成尺寸容器，让窄高时能用 cqh 按高度反推横向尺寸。 */
+/* 配色改自例图实测：整场去血红、改中性灰调，只留极弱的暖偏；结构与几何一律未动 */
+.road{position:absolute;inset:0;overflow:hidden;z-index:0;isolation:isolate;container-type:size;--blood-glow:#585654;--abyss-dark:#010101}
+/* 1. 天空与吞噬一切的无尽黑夜（摄影级多层渐变） */
+.road .rs-sky{position: absolute;
+  top: 0; left: 0; width: 100%; height: 46%;
+  background: linear-gradient(
+    180deg, 
+    #020101 0%, 
+    #040202 40%, 
+    #1a1818 70%, 
+    #2e2d2d 80%, 
+    #554e4e 100%
+  );
+  z-index: 1;}
+/* 2. 地平线那层像巨大生命体一样缓慢呼吸的血红脉动 */
+.road .rs-pulse{position: absolute;
+  top: 42%; left: -10%; width: 120%; height: 25%;
+  /* 原版靠 mix-blend-mode: screen 提亮；混合层一旦被视差 transform 提升为合成层就会丢背景、整层消失，
+     所以改用等效的不透明衰减渐变，观感一致且不依赖混合模式 */
+  /* 两层：左半偏砖红的暖辉光（例图实测 rgb(119,46,39)，x=170 处 R-B 13.6；右侧仅 2.6 → 左偏） */
+  background: radial-gradient(ellipse 26px 22px at 36% 33%,
+      rgba(185,22,10,.40) 0%, rgba(185,22,10,.15) 55%, transparent 100%),
+    radial-gradient(ellipse at 50% 20%,
+      var(--blood-glow) 0%,
+      rgba(92,90,88,.50) 32%,
+      rgba(92,90,88,.22) 50%,
+      rgba(92,90,88,.07) 60%,
+      transparent 68%);
+  z-index: 2;
+  animation: rs-breathe 10s ease-in-out infinite;}
+/* 3. 地平线分界线（极暗的纯黑深渊切面） */
+.road .rs-edge{position: absolute;
+  top: 45.5%; left: 0; width: 100%; height: 2%;
+  background: #000000;
+  z-index: 3;
+  /* 例图黑带上沿 526-536 行比旧值亮 10 → 收紧外发光 */
+  box-shadow: 0 0 12px 3px rgba(0,0,0,0.78);}
+/* 4. 下半部分：荒原与透视公路底座 */
+.road .rs-ground{position: absolute;
+  top: 46%; left: 0; width: 100%; height: 54%;
+  background: linear-gradient(180deg, #0c0909 0%, #070505 100%);
+  z-index: 1;}
+/* 5. 纯靠前端 CSS 渐变伪造的粗粝公路（告别矢量插画感） */
+/* 底宽不能只看容器宽度：竖栏里 60% 宽会让路变成 385×519 的竖条（压扁）。
+   84cqh = 56% 路高 × 1.45（原稿 960×707 下的底宽/路高比），窄高时按高度撑开、两侧出框，
+   宽扁容器里 max() 仍取原来的 60%，两种极端都不变形。 */
+.road .rs-road{position: absolute;
+  bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 60%;
+  width: max(60%, calc(84cqh));
+  height: 56%;
+  background: linear-gradient(180deg, #1f0e0a 0%, #0b0504 30%, #030202 100%);
+  clip-path: polygon(42% 0%, 58% 0%, 100% 100%, 0% 100%);
+  z-index: 2;
+  box-shadow: inset 0 0 40px rgba(0,0,0,0.8);}
+/* 6. 左侧那个孤零零、带有荒凉感的警告标志（复古写实压抑风） */
+.road .rs-pole{position: absolute;
+  top: 35%; left: 28%;
+  width: 2px;
+  height: 35%;
+  background: #1a1514;
+  transform: rotate(-4deg);
+  z-index: 4;}
+.road .rs-sign{position: absolute;
+  /* +1px：例图圆盘外接框在 y388-439（设备像素），比 32% 低 1 CSS px */
+  top: calc(32% + 1px); left: 25.5%;
+  width: 26px; height: 26px;
+  background: #7a150e;
+  border-radius: 50%;
+  border: 3px solid #1a1514;
+  transform: rotate(-4deg);
+  z-index: 5;
+  box-shadow: inset 0 0 6px rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;}
+.road .rs-sign::after{content: '';
+  /* 例图横杠实测：核心色 (181,159,126)，除以扫描线 0.78 ≈ #e0c49a；高度 3.5px（8 设备行含 AA） */
+  width: 14px; height: 3.5px;
+  background: #e0c49a;}
+/* 7. 录像带横向扫描线（瞬间增添老旧监控/录像机质感） */
+.road .rs-scan{position: absolute;
+  inset: 0;
+  /* 逐行采样例图亮带：2 CSS px 清 + 2 CSS px 暗（50/50），暗行亮度比 0.78 → alpha ≈ .22。
+     旧值 .4 会把暗行压到 0.60，亮带整体发暗；天空里那种"2 亮 6 暗"是例图缩放的压缩伪影，不照抄。 */
+  background: linear-gradient(rgba(0,0,0,0) 50%, rgba(0, 0, 0, 0.22) 50%);
+  background-size: 100% 4px;
+  /* 相位：例图亮带在 y=502-505（设备行），默认从 0 起会差 1 CSS px，实测对齐后该行带误差 10.58→5.08 */
+  background-position: 0 -1px;
+  z-index: 8;
+  pointer-events: none;}
+/* 9. 强烈的四周暗角（胶片镜头压边） */
+.road .rs-vig{position: absolute;
+  inset: 0;
+  /* 参数按例图衰减场反解：旧值 140px/.98 + 60px/.95 在窄高竖栏（初值 495×635）里横向压到 ~0.26，
+     例图同距离处为 0.48；改为长而浅的两段，横向剖面误差从 4.9 降到 2.8（y=240 行带实测）。 */
+  box-shadow: inset 0 0 190px rgba(0,0,0,0.60), inset 0 0 85px rgba(0,0,0,0.40);
+  z-index: 9;
+  pointer-events: none;}
+/* 10. 共享镜头层 .lens::after 的径向暗角（ellipse at 60% 70%）只在公路场景里去掉：
+   它偏心，会把左边缘压得比右边缘暗约 40%，而例图左右同距离处亮度一致（x=74 与 x=414 均为 57.8）。
+   右侧那条 90deg 渐变压暗在例图里是有的（右缘 0.34 / 左缘 0.48），故只覆盖径向那一层、保留线性层。
+   城市场景不受影响：选择器按 .stage[data-scene="road"] 限定。 */
+#scene .stage[data-scene="road"] ~ .lens::after{
+  background: linear-gradient(90deg,transparent 85%,rgba(0,0,0,.5));}
+
+@keyframes rs-breathe{0%, 100% { opacity: 0.35; transform: scaleY(0.92) scaleX(0.98); }
+  50% { opacity: 0.8; transform: scaleY(1.08) scaleX(1.02); }}

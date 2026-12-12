@@ -1,0 +1,7 @@
+{
+  "id": "oc-dlc",
+  "title": "OC 世界观",
+  "enabled": false,
+  "note": "第一版只保留入口，不含任何 OC 内容。OC 与原作正文分开保存，避免混淆。",
+  "entries": []
+}

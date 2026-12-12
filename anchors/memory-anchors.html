@@ -1,0 +1,2571 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="意识无法被锚定，存档是仅存的稳定坐标。一个可离线预览的存档界面视觉稿。">
+  <title>ERROR — 记忆锚点</title>
+  <style>
+    @font-face {
+      font-family: "Chakra Petch Error";
+      src: url("fonts/chakra-petch-error.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+      font-display: block;
+    }
+    :root {
+      color-scheme: dark;
+      --ash: #c3c4ba;
+      --paper: #e2e1d7;
+      --ink: #090c0b;
+      --sans: "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --title-cjk: var(--sans);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-width: 320px; height: 100%; min-height: 100%; background: #000; overflow: hidden; }
+    body { color: var(--ash); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+    button { font: inherit; }
+    button:focus-visible { outline: 1px solid #afb2a785; outline-offset: 6px; border-radius: 1px; }
+    ::selection { background: #787c7155; color: #eeeee6; }
+    .space {
+      --anchor-row-width: 56.6vw;
+      --anchor-row-gap: 6.1vw;
+      --content-lift: 1.5vh;
+      position: relative;
+      isolation: isolate;
+      width: 100%;
+      min-height: 560px;
+      height: 100svh;
+      overflow: hidden;
+      background: #000;
+    }
+    .atmosphere, .vignette, .drift, .fracture { position: absolute; pointer-events: none; }
+    .atmosphere {
+      z-index: -4; inset: -4%; width: 108%; height: 108%; opacity: .96;
+    }
+    /* 背景生物信号层：与 .drift 同为 z-index -3，叠放只由 DOM 顺序决定——
+       本画布排在 .drift 之前，故漂移雾团压在其上；.vignette(-1) 再压两者。 */
+    .ascii-life {
+      position: absolute; inset: 0; z-index: -3; width: 100%; height: 100%;
+      pointer-events: none; opacity: .74;
+    }
+    .drift {
+      z-index: -3;
+      width: 68%; height: 56%; left: -22%; top: 35%;
+      border-radius: 50%;
+      background: none;
+      filter: blur(45px);
+      opacity: .78;
+      transform: rotate(-24deg);
+      animation: drift 28s ease-in-out infinite;
+    }
+    .drift.other {
+      left: auto; right: -25%; top: 8%; width: 61%; height: 49%;
+      background: none;
+      animation-duration: 31s;
+      animation-delay: -11s;
+    }
+    .vignette {
+      inset: 0; z-index: -1;
+      background: radial-gradient(ellipse at 50% 48%, transparent 12%, #05080712 44%, #040706b0 100%),
+                  linear-gradient(180deg, #05080761, transparent 30%, transparent 72%, #04070692);
+    }
+    .fracture {
+      z-index: -2; width: 16%; height: 24px; left: 5%; top: 48%; opacity: .3;
+      background: linear-gradient(90deg, transparent 3%, #a8b1a317 22%, #a8b1a308 82%, transparent);
+      box-shadow: 21px 7px 18px #8f99800b;
+      clip-path: polygon(0 8%, 74% 0, 74% 20%, 97% 29%, 89% 36%, 100% 52%, 39% 59%, 39% 83%, 6% 100%);
+      filter: blur(1px);
+    }
+    .fracture.second { left: auto; right: 3%; top: 31%; width: 19%; opacity: .25; }
+    .fracture.third { left: 14%; top: 81%; width: 22%; height: 7px; opacity: .16; }
+    .heading { position: absolute; top: calc(31.6% - var(--content-lift)); left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 94vw; text-align: center; }
+    .error {
+      position: relative;
+      margin: 0;
+      padding-left: .26em;
+      font-family: "Chakra Petch Error", "DIN Alternate", "DIN Condensed", "Helvetica Neue", Arial, sans-serif;
+      font-size: 3.5vw;
+      font-weight: 700;
+      line-height: 1.16;
+      letter-spacing: .26em;
+      white-space: nowrap;
+      color: #d6d8cb;
+      text-shadow: 0 0 25px #c6ceae0c, 1px 0 #f3f0d316;
+    }
+    .error::before, .error::after {
+      content: attr(data-text); position: absolute; inset: 0; padding-left: .26em; pointer-events: none;
+    }
+    .error::before {
+      color: #bec6b1; opacity: 0; filter: blur(.7px);
+      clip-path: var(--error-band, inset(28% 0 48% 0));
+    }
+    .error::after {
+      color: #e9ecdc; opacity: 0; clip-path: inset(58% 0 37% 0);
+    }
+    .error[data-script="cjk"] {
+      font-family: var(--title-cjk);
+      font-size: 2.7vw;
+      font-weight: 600;
+      letter-spacing: .14em;
+      padding-left: .14em;
+    }
+    .error[data-script="cjk"]::before,
+    .error[data-script="cjk"]::after { padding-left: .14em; }
+    .space[data-burst="error"] .error { transform: translateX(var(--error-nudge)); }
+    .space[data-burst="error"] .error::before { opacity: .26; transform: translateX(var(--error-offset)); }
+    .space[data-burst="error"] .error::after { opacity: .35; transform: translateX(calc(var(--error-offset) * -1)); }
+    /* 磁带信号：平时只有极淡的整屏扫描线，故障时叠一层雪花。 */
+    .signal-scan, .signal-noise {
+      position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    }
+    .signal-scan {
+      background: repeating-linear-gradient(0deg, #ffffff09 0 1px, #0000 1px 4px);
+      opacity: .5; mix-blend-mode: soft-light;
+    }
+    /* 爆发期不再叠任何扫描线/竖纹层：底色只有上面那一层淡扫描线，
+       彩纹与雪花全部由 .signal-noise 画布在故障层内绘制。 */
+    .signal-noise { width: 100%; height: 100%; opacity: 0; }
+    .space[data-signal] .signal-noise { opacity: 1; }
+    .actions {
+      position: absolute; top: calc(52% - var(--content-lift)); left: 50%; transform: translate(-50%, -50%);
+      width: var(--anchor-row-width);
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--anchor-row-gap);
+      align-items: center; justify-items: center;
+    }
+    .action {
+      position: relative; display: inline-block; border: 0; padding: 0;
+      background: none; color: #999f94; font-size: 1.72vw; font-weight: 400; line-height: 1.4; letter-spacing: .16em;
+      white-space: nowrap;
+      transition: color .3s ease, text-shadow .3s ease, filter .3s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .action::after {
+      position: absolute; content: ""; height: 1px; bottom: 2px; left: 24%; right: 24%;
+      background: #dfe2d080; opacity: 0; transform: scaleX(.35);
+      transition: opacity .3s ease, transform .3s ease;
+    }
+    /* 交互态（悬浮 / 键盘聚焦 / 点选后固定）：白字 + 三层字晕 + 贴字形的双层外发光
+       强度按暗底噪点上的可辨度标定：近层留在 3px 内免得糊掉笔画，主要靠 13px 那层向外散；
+       9px/.3 那一版实测只有 35/255，被噪点吃掉，等于没有 */
+    .action:hover, .action:focus-visible, .action.is-on {
+      color: #eeeee2;
+      text-shadow: 0 0 6px rgba(244, 248, 232, .7), 0 0 16px rgba(217, 227, 191, .55), 0 0 32px rgba(217, 227, 191, .29);
+      filter: drop-shadow(0 0 3px rgba(255, 255, 255, .5)) drop-shadow(0 0 13px rgba(226, 238, 205, .56));
+    }
+    .action:hover::after, .action:focus-visible::after, .action.is-on::after { opacity: 1; transform: scaleX(1); }
+    .action:active { color: white; }
+    .anchors {
+      position: absolute; top: calc(56.3% - clamp(3px, 1.2vh, 11px) - var(--content-lift)); left: 50%; transform: translateX(-50%);
+      width: var(--anchor-row-width);
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--anchor-row-gap);
+      align-items: start;
+    }
+    .memory { min-width: 0; margin: 0; }
+    /* —— 电视机机身：改用电视.html 的复古故障 CRT 机型，按网格宽度等比适配 —— */
+    .crt-tv-unit {
+      position: relative;
+      width: 100%;
+      /* 高度锁死：宽/1.62，与 aspect-ratio 同值。显式高度不依赖引擎的 aspect-ratio 实现，
+         老引擎直接按高度走，新引擎算出来逐像素一致（除法只用数字，calc 合法） */
+      height: calc((var(--anchor-row-width) - var(--anchor-row-gap) * 2) / 3 / 1.62);
+      padding: 4.1% 5.9% 5.3%;
+      background: linear-gradient(160deg, #1b1e22 0%, #0b0d0f 60%, #07080a 100%);
+      border-radius: 4.1% / 5.7%;
+      border: 1px solid rgba(110, 125, 140, .28);
+      /* 落影 + 外壳高光边、底部金属暗边，以及左右两侧的 RGB 色散重影 */
+      box-shadow:
+        0 13px 33px rgba(0, 0, 0, .95),
+        inset 0 1px 1px rgba(255, 255, 255, .14),
+        inset 0 -2px 4px rgba(0, 0, 0, .9),
+        -1.5px 0 4px rgba(255, 40, 70, .15),
+        1.5px 0 4px rgba(40, 200, 255, .15);
+      overflow: hidden;
+      isolation: isolate;
+    }
+    /* 显像管玻璃内屏（老式 4:3 微鼓曲面轮廓） */
+    .crt-tube {
+      position: relative;
+      width: 100%; height: 100%;
+      border-radius: 7.3% / 15%;
+      overflow: hidden;
+      background: #13181d;
+      box-shadow: 0 0 0 1.5px #050608, 0 1px 2px rgba(255, 255, 255, .12);
+    }
+    .scene { display: block; width: 100%; height: 100%; object-fit: cover; filter: contrast(1.15) saturate(.75); }
+    #forest { animation-delay: -7s; }
+    /* 显像管四周深色暗角 + 玻璃曲率阴影 */
+    .crt-vignette {
+      position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
+      box-shadow:
+        inset 0 0 18px 5px rgba(0, 0, 0, .92),
+        inset 0 3px 8px rgba(0, 0, 0, .85),
+        inset 0 -4px 9px rgba(0, 0, 0, .9);
+    }
+    /* 底部边缘微弱的 RGB 色散漏光 */
+    .crt-chromatic-leak {
+      position: absolute; bottom: 1.5%; left: 18%; width: 8%; height: 2%;
+      border-radius: 50%;
+      background: rgba(120, 255, 180, .45);
+      box-shadow: -4px 0 3px rgba(255, 50, 90, .6), 4px 0 3px rgba(50, 170, 255, .6);
+      filter: blur(1px); pointer-events: none; z-index: 4;
+      /* 漏光抖动：高频位置抖动（位移 + 拉伸，不透明度恒定），不闪只抖；百分比位移随电视机尺寸自动缩放 */
+      animation: leak-tremble .22s steps(1, end) infinite;
+    }
+    /* 空存档机：漏光抖得更快、幅度更大 */
+    .crt-tube.empty .crt-chromatic-leak { animation: leak-shake .13s steps(1, end) infinite; }
+    @keyframes leak-tremble {
+      0%   { transform: translate3d(0, 0, 0) scaleX(1); }
+      25%  { transform: translate3d(6%, -14%, 0) scaleX(1.08); }
+      50%  { transform: translate3d(-5%, 12%, 0) scaleX(.94); }
+      75%  { transform: translate3d(3%, 8%, 0) scaleX(1.05); }
+      100% { transform: translate3d(0, 0, 0) scaleX(1); }
+    }
+    @keyframes leak-shake {
+      0%   { transform: translate3d(0, 0, 0) scaleX(1) rotate(0deg); }
+      20%  { transform: translate3d(12%, -30%, 0) scaleX(1.18) rotate(-2deg); }
+      40%  { transform: translate3d(-10%, 26%, 0) scaleX(.88) rotate(2deg); }
+      60%  { transform: translate3d(8%, 32%, 0) scaleX(1.12) rotate(-1.5deg); }
+      80%  { transform: translate3d(-7%, -22%, 0) scaleX(.94) rotate(1.5deg); }
+      100% { transform: translate3d(0, 0, 0) scaleX(1) rotate(0deg); }
+    }
+    /* 覆盖整个电视机（含外壳）的水平磁带干扰纹 */
+    .global-vhs-overlay {
+      position: absolute; inset: 0; pointer-events: none; z-index: 5;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, .02) 0px,
+        rgba(255, 255, 255, .02) 1px,
+        rgba(0, 0, 0, .42) 2px,
+        rgba(0, 0, 0, .42) 4px
+      );
+    }
+    /* —— 约定：无存档（空存档槽）固定使用这套 CRT 机内特效，不要再另起一套 ——
+       机身侧：本节的 .crt-tube.empty 压暗 + 加重暗角，配合 .crt-chromatic-leak（高频位移抖动
+       leak-tremble .22s / 空存档用幅度更大的 leak-shake .13s，不透明度不变）与 .global-vhs-overlay；
+       画面侧：脚本里的 applyEmptyScreenFX()（逐行错位 + 雪花颗粒 + 滚动亮带）；
+       结构固定为 <div class="crt-tube empty"><canvas class="scene" id="signal">…，新增空存档槽照此复制。 */
+    .crt-tube.empty { filter: brightness(.8); }
+    .crt-tube.empty .crt-vignette {
+      box-shadow:
+        inset 0 0 22px 12px rgba(0, 0, 0, .95),
+        inset 0 3px 8px rgba(0, 0, 0, .9),
+        inset 0 -4px 9px rgba(0, 0, 0, .92);
+    }
+    .summary {
+      width: 100%; height: 88px; margin: clamp(17px, 1.8vw, 26px) 0 0; padding: 0 8.05% 0 7.75%;
+      font-size: clamp(11px, .9vw, 13px); font-weight: 400; line-height: 2; letter-spacing: .04em; color: #a7ada0;
+      text-align: left; white-space: pre-line; overflow-wrap: anywhere; overflow: hidden;
+      contain: layout paint;
+    }
+    .summary-text:empty { display: none; }
+    .summary[data-phase="typing"] .summary-text::after {
+      content: ""; display: inline-block; width: 1px; height: .85em; margin-left: 5px;
+      vertical-align: -.08em; background: #c0c5b0a3;
+    }
+    .summary[data-phase="hold"] .summary-text::after { content: none; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    @keyframes awareness {
+      0%, 100% { filter: brightness(.99); }
+      50% { filter: brightness(1.01); }
+    }
+    @keyframes drift {
+      0%, 100% { transform: translate3d(-2px, 1px, 0) rotate(-24deg); }
+      50% { transform: translate3d(2px, -1px, 0) rotate(-24deg); }
+    }
+    @keyframes screen-luminance {
+      0%, 100% { filter: brightness(1) contrast(1.15) saturate(.75); }
+      50% { filter: brightness(1.012) contrast(1.15) saturate(.75); }
+    }
+    .space[data-paused] *, .space[data-paused] *::before, .space[data-paused] *::after {
+      animation-play-state: paused !important;
+    }
+    @media (min-width: 1700px) {
+      .summary { font-size: 14px; margin-top: 31px; }
+    }
+    @media (max-height: 640px) {
+      .anchors { top: calc(56.3% - 2px - var(--content-lift)); }
+    }
+    @media (max-width: 760px) {
+      .space { --anchor-row-width: 89vw; --anchor-row-gap: 6vw; min-height: 660px; }
+      .error { font-size: clamp(28px, 6.2vw, 43px); letter-spacing: .22em; padding-left: .22em; }
+      .error::before, .error::after { padding-left: .22em; }
+      .error[data-script="cjk"] { font-size: clamp(20px, 5.4vw, 28px); letter-spacing: .08em; padding-left: .08em; }
+      .error[data-script="cjk"]::before,
+      .error[data-script="cjk"]::after { padding-left: .08em; }
+      .action { font-size: 14px; }
+      .summary { font-size: 11px; letter-spacing: .02em; line-height: 1.9; margin-top: 20px; height: 120px; }
+    }
+    @media (max-width: 440px) {
+      .space { --anchor-row-width: 94vw; --anchor-row-gap: 3.5vw; }
+      .summary { font-size: 11px; margin-top: 17px; }
+    }
+    /* 窄屏暗角等比：管宽≈22.6vw（行 89vw），遮罩按桌面同比例换算成 vw，
+       不用 cqi（老 iOS 整段丢弃）。440 下行 94vw，系数×1.13 单列 */
+    @media (max-width: 760px) {
+      .crt-vignette {
+        box-shadow:
+          inset 0 0 2.5vw 0.7vw rgba(0, 0, 0, .92),
+          inset 0 0.4vw 1.1vw rgba(0, 0, 0, .85),
+          inset 0 -0.55vw 1.25vw rgba(0, 0, 0, .9);
+      }
+      .crt-tube.empty .crt-vignette {
+        box-shadow:
+          inset 0 0 3vw 1.65vw rgba(0, 0, 0, .95),
+          inset 0 0.4vw 1.1vw rgba(0, 0, 0, .9),
+          inset 0 -0.55vw 1.25vw rgba(0, 0, 0, .92);
+      }
+    }
+    @media (max-width: 440px) {
+      .crt-vignette {
+        box-shadow:
+          inset 0 0 2.8vw 0.8vw rgba(0, 0, 0, .92),
+          inset 0 0.5vw 1.2vw rgba(0, 0, 0, .85),
+          inset 0 -0.6vw 1.4vw rgba(0, 0, 0, .9);
+      }
+      .crt-tube.empty .crt-vignette {
+        box-shadow:
+          inset 0 0 3.4vw 1.9vw rgba(0, 0, 0, .95),
+          inset 0 0.5vw 1.2vw rgba(0, 0, 0, .9),
+          inset 0 -0.6vw 1.4vw rgba(0, 0, 0, .92);
+      }
+    }
+    /* 横屏矮屏（手机横持，高度小）：整屏完整呈现，不许出滚动槽。
+       注意横屏时宽是长边，不过滤宽度，只看横屏 + 高度小。
+       盒子锁死视口高；行宽改按 vh 走（宽屏 vw 在横屏下会把电视撑爆）；
+       动作行/电视行上提避让；摘要压到 5 行内（3 段 + 空行 + 死亡/终章标记）。 */
+    @media (orientation: landscape) and (max-height: 500px) {
+      .space { min-height: 0; height: 100svh; height: 100dvh; --anchor-row-width: min(75vw, 150vh); --anchor-row-gap: 3vh; }
+      .heading { top: 26%; }
+      .error { font-size: clamp(20px, 7vh, 30px); }
+      .error[data-script="cjk"] { font-size: clamp(18px, 6vh, 24px); }
+      .action { font-size: 12px; }
+      .actions { top: 38%; }
+      .anchors { top: 45.5%; }
+      .summary { margin-top: 8px; font-size: 10px; line-height: 1.6; height: 80px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .drift { opacity: .7; }
+    }
+  </style>
+</head>
+<body>
+  <main class="space" aria-label="意识空间存档界面视觉稿">
+    <canvas class="atmosphere" id="atmosphere" width="900" height="600" aria-hidden="true"></canvas>
+    <canvas class="ascii-life" aria-hidden="true"></canvas>
+    <div class="drift" aria-hidden="true"></div>
+    <div class="drift other" aria-hidden="true"></div>
+    <div class="fracture" aria-hidden="true"></div>
+    <div class="fracture second" aria-hidden="true"></div>
+    <div class="fracture third" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="signal-scan" aria-hidden="true"></div>
+    <canvas class="signal-noise" width="1440" height="900" aria-hidden="true"></canvas>
+
+
+    <header class="heading"><h1 class="error" data-text="ERROR">ERROR</h1></header>
+    <nav class="actions" aria-label="操作入口（记录 / 回溯 / 重返）">
+      <button class="action" type="button" title="记录 · 视觉预览">记录</button>
+      <button class="action" type="button" title="回溯 · 视觉预览">回溯</button>
+      <button class="action" type="button" title="重返 · 回到游戏" data-nm-close>重返</button>
+    </nav>
+
+    <section class="anchors" aria-label="三个存档记忆锚点">
+      <figure class="memory" aria-label="存档一，海岸场景示意">
+        <div class="crt-tv-unit">
+          <div class="crt-tube">
+            <canvas class="scene" id="coast" width="720" height="540" role="img" aria-label="灰白海岸与层叠的海浪，远处海天模糊相接"></canvas>
+            <div class="crt-vignette" aria-hidden="true"></div>
+            <div class="crt-chromatic-leak" aria-hidden="true"></div>
+            <div class="crt-chromatic-rainbow" aria-hidden="true"></div>
+            <div class="crt-glass-reflection" aria-hidden="true"></div>
+            <div class="crt-glass-sheen" aria-hidden="true"></div>
+          </div>
+          <div class="global-vhs-overlay" aria-hidden="true"></div>
+        </div>
+        <figcaption class="summary" data-slot="0" data-phase="blank"><span class="summary-text"></span></figcaption>
+      </figure>
+
+      <figure class="memory" aria-label="存档二，林间小路场景示意">
+        <div class="crt-tv-unit">
+          <div class="crt-tube">
+            <canvas class="scene" id="forest" width="720" height="540" role="img" aria-label="淡灰色光线中的林间小路，树干与枝叶分立道路两旁"></canvas>
+            <div class="crt-vignette" aria-hidden="true"></div>
+            <div class="crt-chromatic-leak" aria-hidden="true"></div>
+            <div class="crt-chromatic-rainbow" aria-hidden="true"></div>
+            <div class="crt-glass-reflection" aria-hidden="true"></div>
+            <div class="crt-glass-sheen" aria-hidden="true"></div>
+          </div>
+          <div class="global-vhs-overlay" aria-hidden="true"></div>
+        </div>
+        <figcaption class="summary" data-slot="1" data-phase="blank"><span class="summary-text"></span></figcaption>
+      </figure>
+
+      <figure class="memory" aria-label="存档三，空存档">
+        <div class="crt-tv-unit">
+          <div class="crt-tube empty">
+            <canvas class="scene" id="signal" width="384" height="288" role="img" aria-label="空存档：黑白雪花与偶发的横向信号断层，没有场景记录"></canvas>
+            <div class="crt-vignette" aria-hidden="true"></div>
+            <div class="crt-chromatic-leak" aria-hidden="true"></div>
+            <div class="crt-chromatic-rainbow" aria-hidden="true"></div>
+            <div class="crt-glass-reflection" aria-hidden="true"></div>
+            <div class="crt-glass-sheen" aria-hidden="true"></div>
+          </div>
+          <div class="global-vhs-overlay" aria-hidden="true"></div>
+        </div>
+        <figcaption class="summary" data-slot="2" data-phase="blank"><span class="summary-text"></span></figcaption>
+      </figure>
+    </section>
+    <p class="sr-only" id="reading" role="status" aria-live="polite" aria-atomic="true"></p>
+    <noscript><p class="sr-only">此视觉稿需要启用 JavaScript 来绘制记忆场景和播放摘要。</p></noscript>
+  </main>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+    <filter id="signal-slice" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="900" color-interpolation-filters="sRGB">
+      <feImage id="signal-map" x="0" y="0" width="1440" height="900" preserveAspectRatio="none" result="bands"/>
+      <feDisplacementMap id="signal-disp" in="SourceGraphic" in2="bands" scale="40" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="signal-slice-rgb" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="900" color-interpolation-filters="sRGB">
+      <feImage id="signal-map-rgb" x="0" y="0" width="1440" height="900" preserveAspectRatio="none" result="bands"/>
+      <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="ch-r"/>
+      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="ch-g"/>
+      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="ch-b"/>
+      <feOffset id="signal-off-r" in="ch-r" dx="-2.5" dy="0" result="off-r"/>
+      <feOffset id="signal-off-b" in="ch-b" dx="2.5" dy="0" result="off-b"/>
+      <feBlend in="off-r" in2="ch-g" mode="screen" result="mix-rg"/>
+      <feBlend in="mix-rg" in2="off-b" mode="screen" result="mix"/>
+      <feDisplacementMap id="signal-disp-rgb" in="mix" in2="bands" scale="40" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs></svg>
+
+  <!-- 摘要文本的默认值：真实存档数据到了以后，由文件末尾的接入脚本原地改写这三个元素。
+       视觉脚本只读这个数组，打字机节奏、轮播间隔、动画都不在这里动。 -->
+  <script>
+    window.NM_SUMMARIES = window.NM_SUMMARIES || [
+      '潮水漫过灰白的海岸。\n远处，海天的边界逐渐模糊。',
+      '林间的小路向光里延伸。\n树影停在路的两侧。',
+      '无存档'
+    ];
+  </script>
+  <script>
+    (() => {
+      'use strict';
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      function randomSource(seed) {
+        return () => {
+          seed |= 0;
+          seed = seed + 0x6D2B79F5 | 0;
+          let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+          t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+          return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        };
+      }
+      const smooth = t => t * t * (3 - 2 * t);
+      const mix = (a, b, t) => a + (b - a) * t;
+      function noiseSource(seed) {
+        const random = randomSource(seed);
+        const size = 128;
+        const grid = Float32Array.from({ length: size * size }, random);
+        return (x, y) => {
+          const xi = Math.floor(x), yi = Math.floor(y);
+          const a = (xi % size + size) % size, b = (yi % size + size) % size;
+          const nx = (a + 1) % size, ny = (b + 1) % size;
+          return mix(mix(grid[b * size + a], grid[b * size + nx], smooth(x - xi)),
+                     mix(grid[ny * size + a], grid[ny * size + nx], smooth(x - xi)), smooth(y - yi));
+        };
+      }
+      function paintAtmosphere() {
+        // 背景改纯黑：云雾、颗粒、横向亮带全部不再绘制，底噪归零。
+        // 黑场一黑，位移断口、通道分离和细彩纹才读得出来。
+        const canvas = document.getElementById('atmosphere');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      function grain(ctx, w, h, seed, strength) {
+        const random = randomSource(seed);
+        const image = ctx.getImageData(0, 0, w, h);
+        for (let i = 0; i < image.data.length; i += 4) {
+          const value = (random() - .5) * strength;
+          image.data[i] += value;
+          image.data[i + 1] += value;
+          image.data[i + 2] += value;
+        }
+        ctx.putImageData(image, 0, 0);
+      }
+      function paintCoast() {
+        const canvas = document.getElementById('coast');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        const random = randomSource(943), n = noiseSource(321);
+        const sky = ctx.createImageData(w, h);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const u = x / w, v = y / h;
+            const cloud = n(u * 3, v * 8) * .6 + n(u * 9, v * 24) * .3 + n(u * 25, v * 49) * .1;
+            const haze = Math.exp(-((u - .61) ** 2 / .27 + (v - .37) ** 2 / .12));
+            const c = 124 + v * 41 + cloud * 34 + haze * 32;
+            const i = (y * w + x) * 4;
+            sky.data[i] = c - 5; sky.data[i + 1] = c; sky.data[i + 2] = c - 8; sky.data[i + 3] = 255;
+          }
+        }
+        ctx.putImageData(sky, 0, 0);
+        ctx.fillStyle = '#6d797280';
+        ctx.beginPath(); ctx.moveTo(0, 235); ctx.lineTo(50, 219); ctx.lineTo(105, 227); ctx.lineTo(148, 233); ctx.lineTo(207, 236); ctx.lineTo(269, 247); ctx.lineTo(0, 259); ctx.fill();
+        const water = ctx.createLinearGradient(0, 241, 0, h);
+        water.addColorStop(0, '#9aa79c'); water.addColorStop(.14, '#8a988e'); water.addColorStop(.63, '#667a70'); water.addColorStop(1, '#4c6158');
+        ctx.fillStyle = water; ctx.fillRect(0, 246, w, h - 246);
+        ctx.save(); ctx.filter = 'blur(7px)'; ctx.fillStyle = '#cad0bd70'; ctx.fillRect(0, 240, w, 8); ctx.restore();
+        for (let row = 0; row < 220; row++) {
+          const depth = row / 220;
+          const y = 249 + depth ** 1.55 * 290;
+          const count = Math.floor(35 - depth * 19);
+          for (let k = 0; k < count; k++) {
+            const x = random() * w;
+            const length = 3 + random() * (10 + depth * 70);
+            const light = random() > .43;
+            ctx.strokeStyle = light ? `rgba(202,214,193,${.06 + random() * .27})` : `rgba(27,51,40,${.05 + random() * .16})`;
+            ctx.lineWidth = .5 + depth * 1.5;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x + length * .25, y - 1 - depth * 2, x + length * .7, y + depth, x + length, y); ctx.stroke();
+          }
+        }
+        const sand = ctx.createLinearGradient(70, 315, 70, h);
+        sand.addColorStop(0, '#abb5a4'); sand.addColorStop(.5, '#919e8a'); sand.addColorStop(1, '#5e6d5e');
+        ctx.fillStyle = sand;
+        ctx.beginPath(); ctx.moveTo(0, 308); ctx.bezierCurveTo(151, 304, 170, 342, 224, 387); ctx.bezierCurveTo(283, 427, 424, 455, 543, 540); ctx.lineTo(0, 540); ctx.fill();
+        ctx.fillStyle = '#384e4136';
+        ctx.beginPath(); ctx.moveTo(0, 328); ctx.bezierCurveTo(135, 324, 177, 373, 210, 397); ctx.bezierCurveTo(246, 429, 378, 467, 480, 540); ctx.lineTo(546, 540); ctx.bezierCurveTo(402, 442, 310, 433, 251, 389); ctx.bezierCurveTo(170, 324, 134, 319, 0, 319); ctx.fill();
+        for (let wave = 0; wave < 5; wave++) {
+          const offset = wave * 20;
+          ctx.strokeStyle = `rgba(213,222,200,${.72 - wave * .11})`;
+          ctx.lineWidth = 2.5 - wave * .25;
+          ctx.beginPath(); ctx.moveTo(0, 306 - offset * .21);
+          ctx.bezierCurveTo(134, 305 - offset * .3, 211 + offset, 358 - offset * .34, 256 + offset * 1.6, 390 - offset * .38);
+          ctx.bezierCurveTo(354 + offset, 438 - offset * .33, 491 + offset * 1.5, 461 - offset * .3, 572 + offset * 1.5, 543 - offset * .2); ctx.stroke();
+        }
+        for (let i = 0; i < 2100; i++) {
+          const t = random(), offset = random() * 8;
+          const x = 10 + t * 556, y = 306 + 230 * t ** 1.54;
+          ctx.fillStyle = `rgba(231,232,209,${random() * .3})`;
+          ctx.fillRect(x + (random() - .5) * 12, y + offset, 1 + random() * 5, .5 + random());
+        }
+        ctx.fillStyle = '#d9dfc510'; ctx.fillRect(0, 0, w, h);
+        grain(ctx, w, h, 789, 15);
+      }
+      function paintForest() {
+        const canvas = document.getElementById('forest');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        const random = randomSource(591);
+        const air = ctx.createRadialGradient(385, 180, 10, 362, 205, 515);
+        air.addColorStop(0, '#c0c5af'); air.addColorStop(.35, '#84937d'); air.addColorStop(.76, '#3c5241'); air.addColorStop(1, '#24372c');
+        ctx.fillStyle = air; ctx.fillRect(0, 0, w, h);
+        function tree(x, base, height, width, shade, alpha) {
+          const lean = (random() - .5) * 37;
+          ctx.fillStyle = `rgba(${shade},${shade + 9},${shade - 1},${alpha})`;
+          ctx.beginPath(); ctx.moveTo(x - width / 2, base); ctx.lineTo(x - width * .22 + lean, base - height); ctx.lineTo(x + width * .16 + lean, base - height); ctx.lineTo(x + width * .5, base); ctx.fill();
+          ctx.strokeStyle = `rgba(${shade},${shade + 9},${shade - 1},${alpha * .85})`;
+          for (let j = 0; j < 6; j++) {
+            const y = base - height * (.4 + j * .084);
+            const direction = j % 2 === 0 ? -1 : 1;
+            ctx.lineWidth = Math.max(.6, width * .13 * (1 - j * .1));
+            ctx.beginPath(); ctx.moveTo(x + lean * ((base - y) / height), y);
+            ctx.quadraticCurveTo(x + direction * height * .16, y - height * .05, x + direction * height * (.12 + random() * .15), y - height * (.1 + random() * .14)); ctx.stroke();
+          }
+          ctx.strokeStyle = `rgba(180,194,161,${alpha * .2})`; ctx.lineWidth = Math.max(.7, width * .12);
+          ctx.beginPath(); ctx.moveTo(x + width * .2, base); ctx.lineTo(x + lean, base - height); ctx.stroke();
+        }
+        for (let i = 0; i < 70; i++) {
+          const x = random() * w;
+          tree(x, 319 + random() * 40, 290 + random() * 100, 2 + random() * 5, 91 + Math.floor(random() * 28), .18 + random() * .3);
+        }
+        const floor = ctx.createLinearGradient(0, 315, 0, h);
+        floor.addColorStop(0, '#78866b'); floor.addColorStop(1, '#283d2f');
+        ctx.fillStyle = floor;
+        ctx.beginPath(); ctx.moveTo(0, 311); ctx.quadraticCurveTo(187, 291, 339, 330); ctx.quadraticCurveTo(518, 307, 720, 315); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.fill();
+        const path = ctx.createLinearGradient(0, 308, 0, h);
+        path.addColorStop(0, '#aeb599'); path.addColorStop(.45, '#a1a98a'); path.addColorStop(1, '#849174');
+        ctx.fillStyle = path;
+        ctx.beginPath(); ctx.moveTo(368, 305); ctx.bezierCurveTo(347, 352, 425, 361, 363, 407); ctx.bezierCurveTo(313, 447, 267, 483, 224, 540); ctx.lineTo(489, 540); ctx.bezierCurveTo(431, 478, 458, 429, 418, 399); ctx.bezierCurveTo(392, 366, 379, 348, 378, 305); ctx.fill();
+        for (let i = 0; i < 6500; i++) {
+          const x = random() * w, y = 317 + random() * 223;
+          const depth = (y - 317) / 223;
+          ctx.fillStyle = random() > .5 ? `rgba(184,191,144,${random() * .15})` : `rgba(23,43,27,${random() * .16})`;
+          ctx.fillRect(x, y, 1 + depth * random() * 7, .5 + random() * 1.5);
+        }
+        for (let layer = 0; layer < 3; layer++) {
+          const count = [24, 15, 9][layer];
+          for (let i = 0; i < count; i++) {
+            const right = i % 2;
+            const x = right ? 451 + random() * 290 : random() * 282;
+            const base = 359 + layer * 70 + random() * 43;
+            const width = 5 + layer * 7 + random() * 10;
+            tree(x, base, base + 30 + random() * 120, width, 55 - layer * 12 + Math.floor(random() * 10), .7 + layer * .1);
+          }
+        }
+        for (let i = 0; i < 7800; i++) {
+          const x = random() * w, y = random() * 360;
+          const opening = Math.exp(-((x - 380) ** 2 / 21000 + (y - 216) ** 2 / 27000));
+          if (random() < opening * .95) continue;
+          const l = 25 + Math.floor(random() * 61);
+          ctx.fillStyle = `rgba(${l},${l + 16},${l - 2},${.13 + random() * .45})`;
+          ctx.beginPath(); ctx.ellipse(x, y, 1 + random() * 8, 1 + random() * 3.6, random() * Math.PI, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.save(); ctx.filter = 'blur(23px)';
+        const glow = ctx.createRadialGradient(377, 236, 0, 377, 236, 140);
+        glow.addColorStop(0, '#e0e3c753'); glow.addColorStop(.5, '#c7d0b227'); glow.addColorStop(1, '#b8c5a400');
+        ctx.fillStyle = glow; ctx.fillRect(217, 67, 320, 337); ctx.restore();
+        ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.globalAlpha = .55; ctx.fillRect(0, 0, w, h); ctx.restore();
+        grain(ctx, w, h, 221, 19);
+      }
+      const signalCanvas = document.getElementById('signal');
+      const signalCtx = signalCanvas.getContext('2d');
+      const signalRandom = randomSource(721);
+      const signalImage = signalCtx.createImageData(signalCanvas.width, signalCanvas.height);
+      function paintSignal() {
+        const w = signalCanvas.width, h = signalCanvas.height;
+        for (let y = 0; y < h; y++) {
+          const band = y > 77 && y < 94 ? 34 : y > 145 && y < 151 ? -30 : 0;
+          const stripe = Math.sin(y * 2.2) * 14;
+          for (let x = 0; x < w; x += 3) {
+            const r = signalRandom();
+            const dot = r > .64 ? 153 + signalRandom() * 57 : 29 + signalRandom() * 49;
+            const value = dot + band + stripe;
+            for (let k = 0; k < 3 && x + k < w; k++) {
+              const i = (y * w + x + k) * 4;
+              signalImage.data[i] = value; signalImage.data[i + 1] = value; signalImage.data[i + 2] = value; signalImage.data[i + 3] = 255;
+            }
+          }
+        }
+        signalCtx.putImageData(signalImage, 0, 0);
+      }
+      const space = document.querySelector('.space');
+      const errorTitle = document.querySelector('.error');
+      // 标题每 10 秒交换一次播放：拉丁字标 ↔ 中文提示。
+      const titles = [
+        { text: 'ERROR', script: 'latin' },
+        { text: '准备好了，就开始', script: 'cjk' }
+      ];
+      const titleInterval = 10000;
+      const scrambleDuration = 400;
+      const scrambleLatin = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+      const scrambleCjk = '准就绪开始待存读档锚点信号乱码';
+      let titleIndex = 0, nextTitleAt = 0, scrambleFrame = 0;
+      const scrambleChar = ch => {
+        if (/[\u3400-\u9fff]/.test(ch)) return scrambleCjk[Math.floor(Math.random() * scrambleCjk.length)];
+        if (/[A-Za-z]/.test(ch)) return scrambleLatin[Math.floor(Math.random() * 26)];
+        if (/\d/.test(ch)) return String(Math.floor(Math.random() * 10));
+        return ch;
+      };
+      function paintTitle(text) {
+        errorTitle.textContent = text;
+        errorTitle.dataset.text = text;
+      }
+      function showTitle(index) {
+        const { text, script } = titles[index];
+        titleIndex = index;
+        errorTitle.dataset.script = script;
+        paintTitle(text);
+      }
+      // 换字先乱码、再从左到右逐字落定；阅读顺序上把真值放进 aria-label。
+      function scrambleTitle(text) {
+        cancelAnimationFrame(scrambleFrame);
+        scrambleFrame = 0;
+        const chars = [...text];
+        if (reducedMotion.matches) {
+          paintTitle(text);
+          errorTitle.removeAttribute('aria-label');
+          return;
+        }
+        errorTitle.setAttribute('aria-label', text);
+        const started = performance.now();
+        paintTitle(chars.map(scrambleChar).join(''));
+        const step = () => {
+          const done = Math.min(1, (performance.now() - started) / scrambleDuration);
+          const locked = Math.floor(done * chars.length);
+          paintTitle(chars.map((ch, i) => (i < locked ? ch : scrambleChar(ch))).join(''));
+          if (done < 1) {
+            scrambleFrame = requestAnimationFrame(step);
+            return;
+          }
+          scrambleFrame = 0;
+          paintTitle(text);
+          errorTitle.removeAttribute('aria-label');
+        };
+        scrambleFrame = requestAnimationFrame(step);
+      }
+      function advanceTitle(now) {
+        const next = (titleIndex + 1) % titles.length;
+        errorTitle.dataset.script = titles[next].script;
+        titleIndex = next;
+        scrambleTitle(titles[next].text);
+        nextTitleAt = now + titleInterval;
+        // 每次轮替都走一次乱码落定，并搭一次标题故障的闪断。
+        if (!reducedMotion.matches) {
+          if (activeBurst) finishBurst();
+          beginBurst('error');
+          // 标题换字也允许拉一次整屏失稳，但服从统一冷却，避免连续爆发。
+          if (!signalState && now - lastSignalAt > 2500) startSignal(now);
+        }
+      }
+      const between = (min, max) => min + Math.random() * (max - min);
+      let screens;
+      let motionTime = 0, activeBurst = null, quietUntil = 0, burstTimer = 0;
+      let nextErrorAt = 0, nextLocalAt = 0;
+      let localQueue = [], previousScreen = -1;
+      // —— 磁带信号故障：feImage 条带位移图 → feDisplacementMap 做整屏横向切片错位 ——
+      const overlayCanvas = document.querySelector('.signal-noise');
+      const overlayCtx = overlayCanvas.getContext('2d');
+      const sliceFilter = document.getElementById('signal-slice');
+      const sliceFilterRgb = document.getElementById('signal-slice-rgb');
+      const sliceMap = document.getElementById('signal-map');
+      const sliceMapRgb = document.getElementById('signal-map-rgb');
+      const sliceDisp = document.getElementById('signal-disp');
+      const sliceDispRgb = document.getElementById('signal-disp-rgb');
+      const sliceOffR = document.getElementById('signal-off-r');
+      const sliceOffB = document.getElementById('signal-off-b');
+      // shift 是位移像素上限（不再按屏宽比例算），split 是整屏通道分离的 dx。
+      const signalTiers = [
+        { key: 'weak', duration: [140, 220], bands: [5, 8], shift: 20, tear: .10, noise: .16, split: 1.5 },
+        { key: 'mid', duration: [180, 300], bands: [7, 11], shift: 36, tear: .22, noise: .26, split: 2.0 },
+        { key: 'tear', duration: [380, 580], bands: [9, 14], shift: 60, tear: .40, noise: .34, split: 2.5 }
+      ];
+      const bandCanvas = document.createElement('canvas');
+      const noiseTile = document.createElement('canvas');
+      noiseTile.width = 160;
+      noiseTile.height = 160;
+      (function seedNoiseTile() {
+        const ctx = noiseTile.getContext('2d');
+        const data = ctx.createImageData(160, 160);
+        for (let i = 0; i < data.data.length; i += 4) {
+          const value = Math.random() * 255 | 0;
+          data.data[i] = value;
+          data.data[i + 1] = value;
+          data.data[i + 2] = value;
+          data.data[i + 3] = 96 + (Math.random() * 120 | 0);
+        }
+        ctx.putImageData(data, 0, 0);
+      })();
+      let noisePattern = null, signalState = null, nextSignalAt = 0, lastSignalAt = -1e9;
+      function sizeOverlay() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1);
+        overlayCanvas.width = Math.round(space.clientWidth * dpr);
+        overlayCanvas.height = Math.round(space.clientHeight * dpr);
+        overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        noisePattern = null;
+      }
+      // 生成一张 6×H 的位移图：R=该行的横向位移（128 为不动），G=128 锁死纵向
+      // 同时返回条带表，供雪花与断口只在错位带上落笔——背景保持黑，故障才像磁带而不是全屏起雾。
+      function buildBandMap(tier) {
+        const w = space.clientWidth, h = space.clientHeight;
+        if (h < 8 || w < 8) return [];
+        const count = Math.round(between(tier.bands[0], tier.bands[1]));
+        bandCanvas.width = 6;
+        bandCanvas.height = h;
+        const ctx = bandCanvas.getContext('2d');
+        const image = ctx.createImageData(6, h);
+        // 整张位移图先铺成 R=G=128：没有条带的行不位移，避免整条带走飞露出黑腔。
+        for (let i = 0; i < image.data.length; i += 4) {
+          image.data[i] = 128;
+          image.data[i + 1] = 128;
+          image.data[i + 2] = 0;
+          image.data[i + 3] = 255;
+        }
+        const bands = [];
+        for (let i = 0; i < count; i++) {
+          // 细线级条带为主（1–8px），偶尔放一条高的做强烈撕裂，但不会整屏平铺成块。
+          const height = Math.random() < .16
+            ? Math.max(2, Math.min(40, Math.round(between(10, 40))))
+            : Math.max(1, Math.min(8, Math.round(between(1, 8))));
+          const y0 = Math.round(Math.random() * (h - height));
+          const loud = Math.random() < tier.tear;
+          const magnitude = tier.shift * (loud ? 2.4 : 1);
+          const delta = between(-1, 1) * magnitude;
+          // feDisplacementMap: 位移 = (R/255 - .5) × scale，令 scale = 2 × shift 上限
+          const r = Math.round(128 + Math.max(-127, Math.min(127, delta / (tier.shift * 2.4) * 127)));
+          for (let y = y0; y < y0 + height; y++) {
+            for (let x = 0; x < 6; x++) {
+              const p = (y * 6 + x) * 4;
+              image.data[p] = r;
+            }
+          }
+          bands.push({ y0, y1: y0 + height, loud });
+        }
+        ctx.putImageData(image, 0, 0);
+        const href = bandCanvas.toDataURL('image/png');
+        const scale = (2 * tier.shift * 2.4).toFixed(1);
+        [sliceFilter, sliceFilterRgb].forEach((filter) => {
+          filter.setAttribute('width', w);
+          filter.setAttribute('height', h);
+        });
+        [sliceMap, sliceMapRgb].forEach((map) => {
+          map.setAttribute('width', w);
+          map.setAttribute('height', h);
+          map.setAttribute('href', href);
+        });
+        sliceDisp.setAttribute('scale', scale);
+        sliceDispRgb.setAttribute('scale', scale);
+        return bands;
+      }
+      // 例图实测色相分布（亮像素中彩色部分）：青蓝 55.7 / 红橙 12.0 / 蓝紫 10.2 /
+      // 绿 8.6 / 青绿 6.1 / 紫 4.3 / 洋红 3.2。彩纹按这个权重抽色，不是等权三色。
+      function magneticHue() {
+        const roll = Math.random() * 100;
+        if (roll < 55.7) return between(180, 240);
+        if (roll < 67.7) return between(0, 60);
+        if (roll < 77.9) return between(240, 270);
+        if (roll < 86.5) return between(60, 150);
+        if (roll < 92.6) return between(150, 180);
+        if (roll < 96.9) return between(270, 330);
+        return between(330, 360);
+      }
+      function paintOverlayNoise(alpha, bands) {
+        const w = space.clientWidth, h = space.clientHeight;
+        overlayCtx.clearRect(0, 0, w, h);
+        if (!noisePattern) noisePattern = overlayCtx.createPattern(noiseTile, 'repeat');
+        const rows = bands && bands.length ? bands : [];
+        const loud = rows.filter(band => band.loud);
+        // ① 细彩纹：例图的主体，但它是局部几小片、短线段，区域外纯黑。
+        // 分布比总量更关键：撒满全屏即使总量相同，看着也是"整屏爆炸"。
+        overlayCtx.save();
+        const regions = [];
+        const regionCount = 3 + (Math.random() * 3 | 0);
+        for (let i = 0; i < regionCount; i++) {
+          const rw = w * between(.16, .5);
+          const rh = between(30, 120);
+          regions.push({ x: Math.random() * Math.max(1, w - rw), y: Math.random() * Math.max(1, h - rh), w: rw, h: rh });
+        }
+        const threads = 56 + Math.round(Math.random() * 26);
+        for (let i = 0; i < threads; i++) {
+          const region = regions[Math.random() * regions.length | 0];
+          const width = Math.min(region.w, w * between(.03, .28));
+          overlayCtx.globalAlpha = between(.12, .3);
+          overlayCtx.fillStyle = `hsl(${magneticHue().toFixed(0)} ${between(80, 100).toFixed(0)}% ${between(48, 70).toFixed(0)}%)`;
+          overlayCtx.fillRect(region.x + Math.random() * Math.max(1, region.w - width), region.y + Math.random() * region.h, width, Math.random() < .3 ? 2 : 1);
+        }
+        // ② 少数几条更亮的撕裂线：同样落在局部区域内，不做整屏横扫。
+        const bright = 2 + (Math.random() * 2 | 0);
+        for (let i = 0; i < bright; i++) {
+          const region = regions[Math.random() * regions.length | 0];
+          overlayCtx.globalAlpha = between(.32, .58);
+          overlayCtx.fillStyle = `hsl(${magneticHue().toFixed(0)} ${between(55, 90).toFixed(0)}% ${between(62, 82).toFixed(0)}%)`;
+          overlayCtx.fillRect(region.x + Math.random() * region.w * .3, region.y + Math.random() * region.h, Math.min(region.w, w * between(.15, .45)), 1);
+        }
+        overlayCtx.restore();
+        // ③ 断口暗缝：只压在错位带上，1–3px，签出"撕开"而不是"平移"。
+        if (loud.length) {
+          overlayCtx.save();
+          const gaps = 2 + (Math.random() * 3 | 0);
+          for (let i = 0; i < gaps; i++) {
+            const band = loud[Math.random() * loud.length | 0];
+            overlayCtx.globalAlpha = between(.55, .95);
+            overlayCtx.fillStyle = '#020403';
+            overlayCtx.fillRect(Math.random() * w * .5, band.y0, w * between(.2, .85), Math.max(1, Math.min(3, band.y1 - band.y0)));
+          }
+          overlayCtx.restore();
+        }
+        // ④ 雪花：只做带内 1–3px 的细缝，不铺满整条带——铺满就成灰条，压住文字。
+        if (!rows.length) return;
+        let budget = h * .1;
+        overlayCtx.save();
+        overlayCtx.fillStyle = noisePattern;
+        // 只做水平抖动打散重复感：竖直方向必须保持不动，否则 band.y0 会把雪花画到带外。
+        overlayCtx.translate(-Math.random() * 160, 0);
+        rows.forEach((band) => {
+          const full = Math.max(1, band.y1 - band.y0);
+          const height = Math.min(3, full);
+          if (budget <= 0) return;
+          budget -= height;
+          overlayCtx.globalAlpha = alpha * (band.loud ? between(.7, 1) : between(.14, .3));
+          overlayCtx.fillRect(0, band.y0 + Math.random() * Math.max(0, full - height), w * between(.35, 1), height);
+        });
+        overlayCtx.restore();
+      }
+      function startSignal(now) {
+        if (reducedMotion.matches) return;
+        // 背景形态切换的故障正在跑时先让路：两套故障同帧叠加会把撕裂与字符打散糊成一片。
+        // 这里的 life 在下方 ASCII 模块里声明，本函数只在 tick 启动后被调用，不存在提前访问。
+        if (life.glitch) { nextSignalAt = now + 900; return; }
+        const roll = Math.random();
+        const tier = roll < .55 ? signalTiers[0] : roll < .9 ? signalTiers[1] : signalTiers[2];
+        paintOverlayNoise(tier.noise, buildBandMap(tier));
+        // 整屏通道分离三档都挂：例图里彩色是常态，不是极端档专属。
+        sliceOffR.setAttribute('dx', -tier.split);
+        sliceOffB.setAttribute('dx', tier.split);
+        space.style.filter = 'url(#signal-slice-rgb)';
+        space.dataset.signal = tier.key;
+        const duration = between(tier.duration[0], tier.duration[1]);
+        signalState = { tier, until: now + duration, nextMapAt: now + between(55, 95) };
+        lastSignalAt = now;
+        nextSignalAt = now + duration + between(4200, 7600);
+      }
+      function updateSignal(now) {
+        if (now >= signalState.until) {
+          finishSignal();
+          return;
+        }
+        if (now >= signalState.nextMapAt) {
+          paintOverlayNoise(signalState.tier.noise * between(.55, 1), buildBandMap(signalState.tier));
+          signalState.nextMapAt = now + between(55, 95);
+        }
+      }
+      function finishSignal() {
+        if (!signalState) return;
+        signalState = null;
+        delete space.dataset.signal;
+        space.style.filter = '';
+        overlayCtx.clearRect(0, 0, space.clientWidth, space.clientHeight);
+      }
+
+      function snapshotCanvas(canvas) {
+        const copy = document.createElement('canvas');
+        copy.width = canvas.width;
+        copy.height = canvas.height;
+        copy.getContext('2d').drawImage(canvas, 0, 0);
+        return copy;
+      }
+      function drawWrapped(context, image, offset) {
+        context.drawImage(image, offset, 0);
+        if (offset) context.drawImage(image, offset > 0 ? offset - image.width : offset + image.width, 0);
+      }
+      // —— 约定：无存档（空存档槽）一律用这套机内特效，别再另写一套 ——
+      // 触发点固定为 renderScreen(2)——即第三个 .crt-tube.empty 里的 #signal 画布；
+      // 两层预烘焙叠加：预生成 2×2 冷色雪花底片池 + 稀疏横向撕裂/RGB 错位切片 + 缓存滚动亮带（零 getImageData）。
+      // 调参只在本段内改，别在别处再叠同类效果。
+      let emptyFxFrame = 0;
+      const EMPTY_SNOW_W = 192, EMPTY_SNOW_H = 144, EMPTY_SNOW_FRAMES = 6;
+      const emptySnowTiles = Array.from({ length: EMPTY_SNOW_FRAMES }, () => {
+        const c = document.createElement('canvas');
+        c.width = EMPTY_SNOW_W;
+        c.height = EMPTY_SNOW_H;
+        const gctx = c.getContext('2d');
+        const img = gctx.createImageData(EMPTY_SNOW_W, EMPTY_SNOW_H);
+        const d = img.data;
+        for (let y = 0; y < EMPTY_SNOW_H; y++) {
+          const rowBurst = Math.random() < .1 ? (Math.random() < .5 ? 1 : -1) : 0;
+          for (let x = 0; x < EMPTY_SNOW_W; x++) {
+            const p = (y * EMPTY_SNOW_W + x) * 4;
+            const n = Math.random();
+            if (rowBurst && Math.random() < .45) {
+              if (rowBurst > 0) {
+                d[p] = 195; d[p + 1] = 212; d[p + 2] = 228; d[p + 3] = 28 + (Math.random() * 24 | 0);
+              } else {
+                d[p] = 6; d[p + 1] = 10; d[p + 2] = 14; d[p + 3] = 32 + (Math.random() * 26 | 0);
+              }
+            } else if (n > .72) {
+              d[p] = 210; d[p + 1] = 226; d[p + 2] = 242; d[p + 3] = 18 + (Math.random() * 34 | 0);
+            } else if (n < .28) {
+              d[p] = 8; d[p + 1] = 12; d[p + 2] = 18; d[p + 3] = 20 + (Math.random() * 36 | 0);
+            } else {
+              d[p] = 10; d[p + 1] = 22; d[p + 2] = 38; d[p + 3] = 8;
+            }
+          }
+        }
+        gctx.putImageData(img, 0, 0);
+        return c;
+      });
+      const emptyBandStrip = (() => {
+        const c = document.createElement('canvas');
+        c.width = 1;
+        c.height = 40;
+        const bctx = c.getContext('2d');
+        const grad = bctx.createLinearGradient(0, 0, 0, 40);
+        grad.addColorStop(0, 'rgba(200, 220, 235, 0)');
+        grad.addColorStop(.5, 'rgba(200, 220, 235, .26)');
+        grad.addColorStop(1, 'rgba(200, 220, 235, 0)');
+        bctx.fillStyle = grad;
+        bctx.fillRect(0, 0, 1, 40);
+        return c;
+      })();
+      function applyEmptyScreenFX(canvas, context) {
+        const w = canvas.width, h = canvas.height;
+        if (w < 8 || h < 8) return;
+        emptyFxFrame++;
+        // 1. 稀疏横向切片错位 + 微量 RGB 色散条带（替代逐行扫描切片）
+        const slices = 8 + (Math.random() * 5 | 0);
+        for (let i = 0; i < slices; i++) {
+          const sh = Math.max(2, Math.round(h * (.01 + Math.random() * .022)));
+          const sy = Math.random() * Math.max(1, h - sh) | 0;
+          const shift = (Math.random() - .5) * (w * .055);
+          context.drawImage(canvas, 0, sy, w, sh, shift, sy, w, sh);
+          if (i < 2) {
+            context.save();
+            context.globalCompositeOperation = 'lighter';
+            context.fillStyle = i === 0 ? 'rgba(255, 65, 85, .10)' : 'rgba(65, 220, 255, .12)';
+            context.fillRect(Math.max(0, shift), sy, w - Math.abs(shift), Math.max(1, sh >> 1));
+            context.restore();
+          }
+        }
+        // 2. 第 1 层：预烘焙 2×2 冷色调雪花底片（零 getImageData/putImageData）
+        const tile = emptySnowTiles[Math.random() * EMPTY_SNOW_FRAMES | 0];
+        const flipX = Math.random() < .5 ? -1 : 1;
+        const flipY = Math.random() < .5 ? -1 : 1;
+        context.save();
+        context.imageSmoothingEnabled = false;
+        context.translate(flipX < 0 ? w : 0, flipY < 0 ? h : 0);
+        context.scale(flipX, flipY);
+        context.drawImage(tile, 0, 0, w, h);
+        context.restore();
+        // 3. 缓慢滚动的亮干扰带（复用预烘焙渐变条）
+        const bandY = (emptyFxFrame * 1.8) % (h + 52) - 26;
+        context.drawImage(emptyBandStrip, 0, 0, 1, 40, 0, bandY - 20, w, 40);
+      }
+      function renderScreen(index) {
+        const { canvas, context, base } = screens[index];
+        const offset = index === 2 ? Math.round(Math.sin(motionTime / 3100) * 3) : 0;
+        drawWrapped(context, base, offset);
+        if (activeBurst?.screenIndex === index) {
+          const { y, height, shift } = activeBurst;
+          context.save();
+          context.beginPath();
+          context.rect(0, y, base.width, height);
+          context.clip();
+          drawWrapped(context, base, offset + shift);
+          context.restore();
+        }
+        // 空存档机：在画面之上叠一层机内特效
+        if (index === 2) applyEmptyScreenFX(canvas, context);
+      }
+
+      /* —— 存档状态与画面的接线（只做接线，特效本体一字不改）——
+         空槽判定由接入脚本登记在 window.NM_EMPTY_SLOTS（[bool,bool,bool]），未登记时
+         保持视觉稿原状：只有第三台是空机。空槽一律显示原有花屏——第三台走原路径
+         renderScreen(2)；一、二台把 #signal 的雪花底铺满自己的画布，再叠同一套
+         applyEmptyScreenFX，不另写特效。有存档的机器显示自身底帧，第三台有存档时
+         不再叠空槽特效（底帧摆动与爆闪照旧走原 renderScreen）。 */
+      function paintEmptyNoise(i) {
+        const { canvas, context } = screens[i];
+        context.drawImage(screens[2].base, 0, 0, canvas.width, canvas.height);
+        applyEmptyScreenFX(canvas, context);
+      }
+      function paintFilledScreen(i) {
+        const { context, base } = screens[i];
+        drawWrapped(context, base, Math.round(Math.sin(motionTime / 3100) * 3));
+      }
+      const nmLastStates = [null, null, null];
+      function renderSlotScreens() {
+        const empty = window.NM_EMPTY_SLOTS;
+        for (let i = 0; i < screens.length; i += 1) {
+          const isEmpty = empty ? !!empty[i] : i === 2;
+          // 空槽样式以第三台为准：一、二台空槽也要套 .empty（压暗 brightness(.8)+加重暗角），有存档则摘掉
+          const tube = screens[i].canvas.closest('.crt-tube');
+          if (tube) tube.classList.toggle('empty', isEmpty);
+          if (isEmpty) {
+            if (i === 2) renderScreen(2);
+            else paintEmptyNoise(i);
+          } else {
+            // 有档三台统一：都按帧补绘并跟 3 号同幅摆动，不再冻帧
+            paintFilledScreen(i);
+          }
+          nmLastStates[i] = isEmpty;
+        }
+      }
+      window.NM_SLOT_PAINT = renderSlotScreens;
+      function finishBurst() {
+        clearTimeout(burstTimer);
+        burstTimer = 0;
+        if (!activeBurst) return;
+        quietUntil = performance.now() + 650;
+        const previous = activeBurst;
+        activeBurst = null;
+        if (previous.screenIndex !== undefined) renderScreen(previous.screenIndex);
+        delete space.dataset.burst;
+      }
+      function beginBurst(kind) {
+        let duration;
+        if (kind === 'error') {
+          duration = between(120, 220);
+          const direction = Math.random() < .5 ? -1 : 1;
+          const bandTop = between(22, 48);
+          errorTitle.style.setProperty('--error-nudge', `${direction * 1.5}px`);
+          errorTitle.style.setProperty('--error-offset', `${direction * between(3, 5)}px`);
+          errorTitle.style.setProperty('--error-band', `inset(${bandTop}% 0 ${100 - bandTop - 18}% 0)`);
+        } else if (kind === 'screen') {
+          duration = between(90, 130);
+        } else {
+          duration = between(180, 260);
+        }
+        activeBurst = { kind, until: performance.now() + duration };
+        if (kind === 'screen') {
+          const screenIndex = (previousScreen + 1 + Math.floor(Math.random() * 2)) % screens.length;
+          previousScreen = screenIndex;
+          const { base } = screens[screenIndex];
+          Object.assign(activeBurst, {
+            screenIndex,
+            y: Math.round(between(.18, .75) * base.height),
+            height: Math.max(3, Math.round(between(.006, .018) * base.height)),
+            shift: Math.round(between(.012, .024) * base.width) * (Math.random() < .5 ? -1 : 1)
+          });
+          renderScreen(screenIndex);
+        }
+        space.dataset.burst = kind === 'screen' ? `screen-${activeBurst.screenIndex}` : kind;
+        burstTimer = setTimeout(finishBurst, Math.max(0, activeBurst.until - performance.now()));
+      }
+      function advanceEffects(now) {
+        // 信号故障优先独占一帧：它作用在整屏上，期间不再叠别的突发效果。
+        if (signalState) {
+          updateSignal(now);
+          return;
+        }
+        if (now >= nextSignalAt) {
+          startSignal(now);
+          return;
+        }
+        if (activeBurst && now >= activeBurst.until) finishBurst();
+        if (activeBurst || now < quietUntil) return;
+        if (now >= nextErrorAt) {
+          beginBurst('error');
+          nextErrorAt = now + between(4200, 7600);
+          nextLocalAt = Math.max(nextLocalAt, now + 1100);
+          return;
+        }
+        if (now < nextLocalAt) return;
+        // 为标题故障预留恢复与静默时间，避免两个突发效果碰在一起。
+        if (nextErrorAt - now < 1200) {
+          nextLocalAt = nextErrorAt + 1100;
+          return;
+        }
+        if (!localQueue.length) {
+          localQueue = ['screen'];
+          for (let i = localQueue.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [localQueue[i], localQueue[j]] = [localQueue[j], localQueue[i]];
+          }
+        }
+        beginBurst(localQueue.pop());
+        nextLocalAt = now + between(1900, 3800);
+      }
+      function resetEffects() {
+        finishBurst();
+        finishSignal();
+        const now = performance.now();
+        nextErrorAt = now + between(4200, 7600);
+        nextLocalAt = now + between(1600, 2800);
+        nextTitleAt = now + titleInterval;
+        nextSignalAt = now + between(4200, 7600);
+        quietUntil = now + 650;
+      }
+      // —— ASCII 生物信号背景：百合 ↔ 水母，故障硬切 ——
+      // 离屏画布画灰度形体 → 按单元格采样亮度 → 映射字符梯度；轮廓态走梯度边缘通道。
+      const lifeCanvas = document.querySelector('.ascii-life');
+      const lifeCtx = lifeCanvas.getContext('2d');
+      const shapeCanvas = document.createElement('canvas');
+      const shapeCtx = shapeCanvas.getContext('2d', { willReadFrequently: true });
+      const GLYPHS = ' .:-=+*#%@|/\\<>[]{}01';
+      const GLYPH_INDEX = Object.fromEntries([...GLYPHS].map((g, i) => [g, i]));
+      const SCRAMBLE_GLYPHS = [GLYPH_INDEX['<'], GLYPH_INDEX['>'], GLYPH_INDEX['['], GLYPH_INDEX[']'], GLYPH_INDEX['{'], GLYPH_INDEX['}'], GLYPH_INDEX['0'], GLYPH_INDEX['1']];
+      const ALPHA_LEVELS = 8;
+      const SHAPE_SCALE = 2;
+      const gray = v => { const c = Math.round(Math.max(0, Math.min(1, v)) * 255); return `rgb(${c},${c},${c})`; };
+      const randInt = (min, max) => Math.floor(between(min, max + 1));
+      const hash01 = n => {
+        let x = Math.imul((n | 0) ^ 0x9e3779b9, 2654435761) >>> 0;
+        x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13;
+        return (x >>> 0) / 4294967296;
+      };
+
+      const life = {
+        cols: 0, rows: 0, cw: 8, ch: 15, font: 13, dpr: 1,
+        lum: null, idx: null, lvl: null, rowShift: null, bbox: null,
+        atlases: {}, form: 'lily', formUntil: 0, glitch: null, lastFrame: -1e9, time: 0,
+        events: { lily: null, jelly: null }
+      };
+      function makeEvents(now) {
+        const slot = () => ({ active: null, next: now + between(1500, 6000) });
+        return { boxes: slot(), outline: slot(), blank: slot(), damage: slot() };
+      }
+      function buildAtlas(color, hiColor, levels) {
+        const { cw, ch, font, dpr } = life;
+        const toRgb = hex => {
+          const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+          return m ? [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16)] : null;
+        };
+        const base = toRgb(color) || [166, 176, 161];
+        const hi = toRgb(hiColor) || null;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(GLYPHS.length * cw * dpr);
+        canvas.height = Math.ceil(ALPHA_LEVELS * ch * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.font = `${font}px ui-monospace, Menlo, Consolas, "Courier New", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let level = 0; level < ALPHA_LEVELS; level++) {
+          if (levels && levels[level]) {
+            // 水母专属档位表：逐档定色已离线复核，行号即档位，alpha 仍按档叠加。
+            ctx.fillStyle = levels[level];
+          } else if (hi) {
+            // 五个亮度档逐档单独定色：顶部最高档压回基色，框1次高档变白。
+            const table = [0, 0, 0.02, 0.08, 0.19, 0.33, 1, 0];
+            const k = table[level] || 0;
+            const r = Math.round(base[0] + (hi[0] - base[0]) * k);
+            const g = Math.round(base[1] + (hi[1] - base[1]) * k);
+            const b = Math.round(base[2] + (hi[2] - base[2]) * k);
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+          } else {
+            ctx.fillStyle = color;
+          }
+          ctx.globalAlpha = (level + 1) / ALPHA_LEVELS;
+          for (let g = 1; g < GLYPHS.length; g++) ctx.fillText(GLYPHS[g], g * cw + cw / 2, level * ch + ch / 2);
+        }
+        return canvas;
+      }
+      function sizeLife() {
+        const w = space.clientWidth, h = space.clientHeight;
+        const mobile = w <= 760;
+        life.cw = mobile ? 6 : 8;
+        life.ch = mobile ? 11 : 15;
+        life.font = mobile ? 10 : 13;
+        life.cols = Math.ceil(w / life.cw);
+        life.rows = Math.ceil(h / life.ch);
+        life.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        lifeCanvas.width = Math.round(w * life.dpr);
+        lifeCanvas.height = Math.round(h * life.dpr);
+        lifeCtx.setTransform(life.dpr, 0, 0, life.dpr, 0, 0);
+        shapeCanvas.width = life.cols * SHAPE_SCALE;
+        shapeCanvas.height = life.rows * SHAPE_SCALE;
+        const n = life.cols * life.rows;
+        life.lum = new Float32Array(n);
+        life.idx = new Uint8Array(n);
+        life.lvl = new Uint8Array(n);
+        life.rowShift = new Int16Array(life.rows);
+        life.atlases = { base: buildAtlas('#a6b0a1', null, ['#9db4a0', '#9db4a0', '#9eb5a1', '#a1b8a6', '#a7bcab', '#b0c2b3', '#d7e0d8', '#9db4a0']), lilyBase: buildAtlas('#a6b0a1'), r: buildAtlas('#ff4a4a'), g: buildAtlas('#48ff8a'), b: buildAtlas('#4a86ff') };
+      }
+      // 百合烘焙 v1.1：mode='static' 只画六瓣+黑分隔/中心点+单臂（触须除外），
+      // mode='tendrils' 只画 6 根触须（实时），缺省 full = 原 drawLily 全量（失败回退用）。
+      function drawLily(ctx, t, mode) {
+        const wantStatic = !mode || mode === 'full' || mode === 'static';
+        const wantTendrils = !mode || mode === 'full' || mode === 'tendrils';
+        const w = life.cols * life.cw, h = life.rows * life.ch;
+        const cx = w / 2, cy = w < h ? h * .42 : h * .47, R = w < h ? Math.min(h * .36, w * .38) : Math.min(h * .4, w * .3);
+        const angle = t / 12000 * Math.PI * 2;
+        const gap = (life.cw + life.ch) * .6;
+        const petal = (a, len, wid, bright, alpha) => {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(a);
+          ctx.beginPath();
+          ctx.moveTo(len * .05, 0);
+          ctx.bezierCurveTo(len * .2, -wid, len * .7, -wid * .95, len, 0);
+          ctx.bezierCurveTo(len * .7, wid * .95, len * .2, wid, len * .05, 0);
+          ctx.closePath();
+          const g = ctx.createLinearGradient(0, 0, len, 0);
+          g.addColorStop(0, gray(bright * .45));
+          g.addColorStop(.4, gray(bright));
+          g.addColorStop(.8, gray(bright * .7));
+          g.addColorStop(1, gray(bright * .35));
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = g;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.lineWidth = gap;
+          ctx.strokeStyle = '#000';
+          ctx.stroke();
+          ctx.lineWidth = gap * .8;
+          ctx.strokeStyle = 'rgba(0,0,0,.75)';
+          ctx.beginPath();
+          ctx.moveTo(len * .1, 0);
+          ctx.lineTo(len * .9, 0);
+          ctx.stroke();
+          ctx.lineWidth = gap * .5;
+          ctx.strokeStyle = 'rgba(0,0,0,.4)';
+          for (const s of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(len * .2, 0);
+            ctx.quadraticCurveTo(len * .5, s * wid * .5, len * .85, s * wid * .25);
+            ctx.stroke();
+          }
+          ctx.restore();
+        };
+        if (wantStatic) {
+        for (let k = 0; k < 3; k++) petal(angle + k * Math.PI * 2 / 3 + Math.PI / 3, R, R * .27, .75, .75);
+        for (let k = 0; k < 3; k++) petal(angle + k * Math.PI * 2 / 3, R * .92, R * .22, 1, .9);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * .08, 0, Math.PI * 2);
+        ctx.fill();
+        }
+        if (wantTendrils) {
+        for (let k = 0; k < 6; k++) {
+          const a = angle + k * Math.PI / 3 + Math.PI / 6 + Math.sin(t / 1700 + k) * .04;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(a);
+          ctx.lineWidth = gap * .9;
+          ctx.strokeStyle = '#fff';
+          ctx.globalAlpha = .95;
+          ctx.beginPath();
+          ctx.moveTo(R * .06, 0);
+          ctx.quadraticCurveTo(R * .28, R * .04 * (k % 2 ? 1 : -1), R * .48, 0);
+          ctx.stroke();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.ellipse(R * .53, 0, R * .06, gap * .55, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        }
+        if (wantStatic) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle + .2);
+        ctx.lineWidth = gap;
+        ctx.strokeStyle = '#fff';
+        ctx.fillStyle = '#fff';
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.moveTo(R * .05, 0);
+        ctx.lineTo(R * .56, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(R * .58, 0, R * .035, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        }
+      }
+      // —— 百合主体烘焙 v1.1（测试版临时）：只烘六瓣+单臂+黑分隔/中心点静态部分，
+      // 触须（drawLily 触须段）保持实时；周期 12s，相位取 life.time % 12000；
+      // SHAPE_SCALE=2 黑底保留；包围盒外扩 1 格；像素预算 64MB；块宽<=2048px；
+      // 失败回退实时；分片用 rAF/setTimeout 每帧<=4ms（禁 requestIdleCallback）；
+      // boxes 走原 applyEvents 网格 lvl5 行绘制（clearRect+globalAlpha .85 留在 paintGrid），不进烘焙。
+      const lilyBake = {
+        ready: false, building: false, failed: false, seq: 0,
+        frames: 0, strips: [], bwCrop: 0, bhCrop: 0, bx: 0, by: 0,
+        cols: 0, rows: 0, cw: 0, ch: 0
+      };
+      const LILY_BAKE_MAX_BYTES = 64 * 1024 * 1024;
+      const LILY_BAKE_STRIP_MAX = 2048;
+      const lilyBakePhase = t => ((t % 12000) + 12000) % 12000;
+      function lilyRelease() {
+        lilyBake.seq++;
+        lilyBake.building = false;
+        lilyBake.ready = false;
+        for (const s of lilyBake.strips) { try { s.width = 0; s.height = 0; } catch (_) {} }
+        lilyBake.strips = [];
+        lilyBake.frames = 0;
+      }
+      function lilySchedule(fn) {
+        // 分片调度：只用 rAF / setTimeout，禁用 requestIdleCallback（iOS 无此 API 且语义不可控）。
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fn);
+        else setTimeout(fn, 0);
+      }
+      function lilyRequestBuild() {
+        if (reducedMotion.matches) return; // reduced-motion 跳过烘焙，走实时静态帧
+        if (lilyBake.building || !life.cols) return;
+        lilyBake.building = true;
+        lilyBake.failed = false;
+        lilyBake.ready = false;
+        const mySeq = lilyBake.seq;
+        const S = SHAPE_SCALE;
+        const bw = life.cols * S, bh = life.rows * S;
+        const probe = document.createElement('canvas');
+        probe.width = bw; probe.height = bh;
+        const pctx = probe.getContext('2d');
+        const setShapeXform = c => c.setTransform(S / life.cw, 0, 0, S / life.ch, 0, 0);
+        const W = life.cols * life.cw, H = life.rows * life.ch;
+        let u0 = bw, u1 = -1, v0 = bh, v1 = -1;
+        const SAMPLES = 8;
+        let si = 0;
+        const tmp = document.createElement('canvas');
+        tmp.width = bw; tmp.height = bh;
+        const tctx = tmp.getContext('2d');
+        let frame = 0, frames = 0, perStrip = 1;
+        const finishFail = () => {
+          if (mySeq !== lilyBake.seq) return;
+          lilyBake.failed = true;
+          lilyBake.building = false;
+          lilyBake.ready = false;
+          lilyBake.strips = [];
+        };
+        const stepProbe = () => {
+          if (mySeq !== lilyBake.seq) return;
+          try {
+            const t0 = performance.now();
+            while (si < SAMPLES && performance.now() - t0 < 4) {
+              const pt = si / SAMPLES * 12000;
+              setShapeXform(pctx);
+              pctx.globalAlpha = 1;
+              pctx.fillStyle = '#000';
+              pctx.fillRect(0, 0, W, H);
+              pctx.lineCap = 'round';
+              pctx.lineJoin = 'round';
+              drawLily(pctx, pt, 'static');
+              const img = pctx.getImageData(0, 0, bw, bh).data;
+              for (let y = 0; y < bh; y++) {
+                for (let x = 0; x < bw; x++) {
+                  if (img[(y * bw + x) * 4] > 10) {
+                    if (x < u0) u0 = x; if (x > u1) u1 = x;
+                    if (y < v0) v0 = y; if (y > v1) v1 = y;
+                  }
+                }
+              }
+              si++;
+            }
+            if (si < SAMPLES) { lilySchedule(stepProbe); return; }
+            if (u1 < 0) { finishFail(); return; }
+            // 包围盒外扩 1 格（1 格 = S 个 shape 像素），钳制到画布内。
+            lilyBake.bx = Math.max(0, u0 - S);
+            lilyBake.by = Math.max(0, v0 - S);
+            lilyBake.bwCrop = Math.min(bw, u1 + S + 1) - lilyBake.bx;
+            lilyBake.bhCrop = Math.min(bh, v1 + S + 1) - lilyBake.by;
+            lilyBake.cols = life.cols; lilyBake.rows = life.rows;
+            lilyBake.cw = life.cw; lilyBake.ch = life.ch;
+            const per = lilyBake.bwCrop * lilyBake.bhCrop * 4;
+            frames = Math.max(12, Math.min(60, Math.floor(LILY_BAKE_MAX_BYTES / Math.max(1, per))));
+            perStrip = Math.max(1, Math.floor(LILY_BAKE_STRIP_MAX / Math.max(1, lilyBake.bwCrop)));
+            const nStrips = Math.ceil(frames / perStrip);
+            lilyBake.strips = [];
+            for (let s = 0; s < nStrips; s++) {
+              const n = Math.min(perStrip, frames - s * perStrip);
+              const c = document.createElement('canvas');
+              // 块宽<=2048px：每条带宽 = bwCrop*每带帧数，钳制在 2048 内。
+              c.width = Math.min(LILY_BAKE_STRIP_MAX, lilyBake.bwCrop * n);
+              c.height = lilyBake.bhCrop;
+              lilyBake.strips.push(c);
+            }
+            lilyBake.frames = frames;
+            frame = 0;
+            lilySchedule(stepFrames);
+          } catch (_) { finishFail(); }
+        };
+        const stepFrames = () => {
+          if (mySeq !== lilyBake.seq) return;
+          try {
+            const t0 = performance.now();
+            while (frame < frames && performance.now() - t0 < 4) {
+              const pt = frame / frames * 12000;
+              setShapeXform(tctx);
+              tctx.globalAlpha = 1;
+              tctx.fillStyle = '#000';
+              tctx.fillRect(0, 0, W, H);
+              tctx.lineCap = 'round';
+              tctx.lineJoin = 'round';
+              drawLily(tctx, pt, 'static');
+              const sIdx = Math.floor(frame / perStrip);
+              const sOff = (frame % perStrip) * lilyBake.bwCrop;
+              const sctx = lilyBake.strips[sIdx].getContext('2d');
+              sctx.drawImage(tmp, lilyBake.bx, lilyBake.by, lilyBake.bwCrop, lilyBake.bhCrop,
+                sOff, 0, lilyBake.bwCrop, lilyBake.bhCrop);
+              frame++;
+            }
+            if (frame < frames) { lilySchedule(stepFrames); return; }
+            if (mySeq !== lilyBake.seq) return;
+            lilyBake.ready = true;
+            lilyBake.building = false;
+          } catch (_) { finishFail(); }
+        };
+        lilySchedule(stepProbe);
+      }
+      // 烘焙命中：把静态条带帧贴回 shapeCtx，再实时叠触须；尺寸变化/失败返回 false 走全量实时。
+      function lilyBlitStatic(t) {
+        if (!lilyBake.ready || lilyBake.failed) return false;
+        if (lilyBake.cols !== life.cols || lilyBake.rows !== life.rows ||
+            lilyBake.cw !== life.cw || lilyBake.ch !== life.ch) return false;
+        const perStrip = Math.max(1, Math.floor(LILY_BAKE_STRIP_MAX / Math.max(1, lilyBake.bwCrop)));
+        const fi = Math.min(lilyBake.frames - 1,
+          Math.floor(lilyBakePhase(t) / 12000 * lilyBake.frames));
+        const sIdx = Math.floor(fi / perStrip);
+        const sOff = (fi % perStrip) * lilyBake.bwCrop;
+        const strip = lilyBake.strips[sIdx];
+        if (!strip) return false;
+        shapeCtx.setTransform(1, 0, 0, 1, 0, 0);
+        shapeCtx.drawImage(strip, sOff, 0, lilyBake.bwCrop, lilyBake.bhCrop,
+          lilyBake.bx, lilyBake.by, lilyBake.bwCrop, lilyBake.bhCrop);
+        shapeCtx.setTransform(SHAPE_SCALE / life.cw, 0, 0, SHAPE_SCALE / life.ch, 0, 0);
+        shapeCtx.lineCap = 'round';
+        shapeCtx.lineJoin = 'round';
+        drawLily(shapeCtx, t, 'tendrils');
+        return true;
+      }
+      // —— 水母：伞盖在自身倾斜坐标系里成形；口腕与触须从伞上挂点出发，在世界坐标里按滞后角度逐段积出，
+      // 各自保留宽度与间距，不随伞盖整体旋转。黑色隔离描边沿用百合花的分隔手法，防止相邻结构采样后粘连。
+      const jellyDrift = (t, w) => Math.sin(t / 11000) * w * .14 + Math.sin(t / 4300) * w * .02;
+      const jellyVx = (t, w) => (jellyDrift(t + 16, w) - jellyDrift(t, w)) / 16;
+      const jellyPulse = t => { const phi = t / 3600 * Math.PI * 2; return Math.sin(phi + .45 * Math.sin(phi)); };
+      const jellyTilt = (t, w) => -.38 + Math.sin(t / 6700) * .09 + Math.sin(t / 2900 + 1.3) * .04
+        + Math.max(-.08, Math.min(.08, jellyVx(t, w) * 4));
+      const tentacleSeeds = Array.from({ length: 8 }, (_, i) => ({
+        omega: 1 / (1500 + (i * 613) % 700),
+        phase: i * .55,
+        tip: i * .9,
+        len: 4.2 + ((i * 5) % 4) * .25
+      }));
+      const armSeeds = [
+        { off: -.17, spread: .3, len: 2.9, wid: .11, frill: 1, omega: 1 / 2100, phase: 0 },
+        { off: 0, spread: 0, len: 3.4, wid: .13, frill: -1, omega: 1 / 2500, phase: 2.1 },
+        { off: .17, spread: -.3, len: 2.6, wid: .095, frill: -1, omega: 1 / 1900, phase: 4.2 }
+      ];
+      // 从挂点逐段积分：根部跟随（滞后的）伞轴方向，越往末端越偏向拖曳方向；按弧长积分，形变不拉伸长度。
+      function jellyChain(x0, y0, len, segs, angleAt) {
+        const pts = [[x0, y0]];
+        let x = x0, y = y0;
+        for (let k = 1; k <= segs; k++) {
+          const a = angleAt((k - .5) / segs);
+          x += Math.cos(a) * len / segs;
+          y += Math.sin(a) * len / segs;
+          pts.push([x, y]);
+        }
+        return pts;
+      }
+      const tracePath = (ctx, pts) => { ctx.beginPath(); pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); };
+      function drawJelly(ctx, t) {
+        const w = life.cols * life.cw, h = life.rows * life.ch;
+        const gap = (life.cw + life.ch) * .6;
+        const R = Math.min(h * .18, w * .2);
+        const p = jellyPulse(t), squeeze = Math.max(0, p);
+        const vx = jellyVx(t, w);
+        const tilt = jellyTilt(t, w);
+        const ct = Math.cos(tilt), st = Math.sin(tilt);
+        // 收缩时沿伞顶方向推进一小段（喷射前进），舒张时回摆得更远；推进量直接绑在收缩相位上。
+        const thrust = squeeze * h * .05;
+        const bx = w * .52 + jellyDrift(t, w) + st * thrust;
+        const by = h * .24 + Math.sin(t / 5200) * h * .045 - ct * thrust + Math.sin(t / 8100) * h * .012;
+        const toWorld = (x, y) => [bx + x * ct - y * st, by + x * st + y * ct];
+        // 伞盖轮廓：顶部由 sin/cos 给出圆弧，切线水平，任何脉动相位都不会出尖。
+        // 收缩期内收并挤高、舒张期外张并压扁；摆幅取到 ±8.5% / ±6.5%，肉眼可辨的开合。
+        const rx = R * (1 - .085 * p), ry = R * .82 * (1 + .065 * p);
+        const pinch = .06 + .2 * squeeze;
+        const A1 = Math.PI / 2 + .1;
+        const side = s => { const a = s * A1; return [rx * Math.sin(a) * (1 - pinch * s ** 3), -ry * Math.cos(a)]; };
+        const [rimX, rimY] = side(1);
+        const rimH = ry * (.13 - .05 * p);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        // 触须：8 根沿伞缘前沿等距挂出，根部顺伞轴向外张，末端转向下方拖曳。
+        const n = tentacleSeeds.length;
+        const tTrail = Math.PI / 2 - .1 + Math.max(-.12, Math.min(.12, vx * 6));
+        tentacleSeeds.forEach((seed, i) => {
+          const u = i / (n - 1) * 2 - 1;
+          const [x0, y0] = toWorld(u * rimX, rimY + rimH * Math.sqrt(1 - u * u));
+          const L = ry * seed.len * (1 - .25 * u * u);
+          const pts = jellyChain(x0, y0, L, 40, s => {
+            const axis = jellyTilt(t - s * 1100, w) + Math.PI / 2;
+            const e = s * s * (3 - 2 * s);
+            return axis + (tTrail - axis) * e - u * (.32 - .2 * e)
+              + Math.sin(seed.omega * t + seed.phase - s * 9) * .22 * Math.min(1, s * 3)
+              + Math.sin(t / 1300 + seed.tip) * .2 * s ** 4
+              + p * .2 * s * s;
+          });
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = gap * 1.1;
+          tracePath(ctx, pts);
+          ctx.stroke();
+          // 丝：整条一次描出，不再逐段拼接、不再断裂。线宽固定一字符以内，
+          // 用沿弧长的亮度渐变表达"根部实体、末端透明"，摆动自然是连续的。
+          const tg = ctx.createLinearGradient(x0, y0, pts[pts.length - 1][0], pts[pts.length - 1][1]);
+          tg.addColorStop(0, gray(.95));
+          tg.addColorStop(.45, gray(.62));
+          tg.addColorStop(.78, gray(.45));
+          tg.addColorStop(1, gray(.2));
+          ctx.strokeStyle = tg;
+          ctx.globalAlpha = 1;
+          ctx.lineWidth = gap * .3;
+          tracePath(ctx, pts);
+          ctx.stroke();
+        });
+        // 口腕：3 条从柄端分出、向斜后方拖曳；各有宽度曲线和一侧褶边。
+        const aTrail = Math.PI / 2 - .42 + Math.max(-.12, Math.min(.12, vx * 6));
+        // 口腕（伞下红框那三条）单独一档亮度：与触须、伞盖分开调，只动这一个对象里的数。
+        const ARM_LIGHT = { head: .72, mid: .55, tail: .32, frill: .58 };
+        armSeeds.forEach(arm => {
+          const [x0, y0] = toWorld(arm.off * rx, ry * .3);
+          const L = ry * arm.len, W = R * arm.wid;
+          const pts = jellyChain(x0, y0, L, 30, s => {
+            const axis = jellyTilt(t - s * 1600, w) + Math.PI / 2;
+            const e = s * s * (3 - 2 * s);
+            return axis + (aTrail - axis) * e + arm.spread * (.6 + .4 * s)
+              + Math.sin(arm.omega * t + arm.phase - s * 6) * .2 * s
+              + p * .26 * s * s;
+          });
+          const left = [], right = [];
+          pts.forEach(([x, y], k) => {
+            const s = k / (pts.length - 1);
+            const [xa, ya] = pts[Math.max(0, k - 1)], [xb, yb] = pts[Math.min(pts.length - 1, k + 1)];
+            const d = Math.hypot(xb - xa, yb - ya) || 1;
+            const nx = -(yb - ya) / d, ny = (xb - xa) / d;
+            const hw = W * (.25 + 1.5 * Math.sqrt(s) * (1 - s) ** .9);
+            const ruffle = .38 * Math.sin(s * L / 7 + t / 420 + arm.phase) * Math.min(1, s * 4);
+            const hl = hw * (1 + (arm.frill > 0 ? ruffle : ruffle * .3));
+            const hr = hw * (1 + (arm.frill < 0 ? ruffle : ruffle * .3));
+            left.push([x + nx * hl, y + ny * hl]);
+            right.push([x - nx * hr, y - ny * hr]);
+          });
+          const outline = left.concat([...right].reverse());
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = gap * .7;
+          tracePath(ctx, outline);
+          ctx.closePath();
+          ctx.stroke();
+          const g = ctx.createLinearGradient(x0, y0, pts[pts.length - 1][0], pts[pts.length - 1][1]);
+          g.addColorStop(0, gray(ARM_LIGHT.head));
+          g.addColorStop(.6, gray(ARM_LIGHT.mid));
+          g.addColorStop(1, gray(ARM_LIGHT.tail));
+          ctx.fillStyle = g;
+          ctx.fill();
+          // 内部褶线：沿中线偏向褶边一侧，用更密的字符表现口腕的折叠层次。
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = gap * .34;
+          ctx.globalAlpha = ARM_LIGHT.frill;
+          const edge = arm.frill > 0 ? left : right;
+          tracePath(ctx, pts.map(([x, y], k) => {
+            const f = .45 * (1 - .4 * k / (pts.length - 1));
+            return [x + (edge[k][0] - x) * f, y + (edge[k][1] - y) * f];
+          }));
+          ctx.stroke();
+        });
+        // 伞盖最后画，半透明压在口腕根部之上；层次：外伞（稀疏）→ 下伞面内弧 → 胃腔与柄（密）→ 伞缘环。
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(tilt);
+        const sidePts = Array.from({ length: 25 }, (_, k) => side(k / 24));
+        ctx.beginPath();
+        sidePts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.ellipse(0, rimY, rimX, rimH, 0, 0, Math.PI);
+        for (let k = 24; k >= 0; k--) ctx.lineTo(-sidePts[k][0], sidePts[k][1]);
+        ctx.closePath();
+        // 密度即材质：中心亮核向外快速衰减，采样后自然变成"中间密实发光、边缘稀成透明"。
+        // 伞盖内部保持整片高密度；衰减只发生在最外缘。
+        const dg = ctx.createRadialGradient(0, -ry * .3, 0, 0, -ry * .3, rx * 1.15);
+        dg.addColorStop(0, gray(.7));
+        dg.addColorStop(.6, gray(.87));
+        dg.addColorStop(.86, gray(.62));
+        dg.addColorStop(.96, gray(.22));
+        dg.addColorStop(1, gray(.05));
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = dg;
+        ctx.fill();
+        // 外伞轮廓：只留一道很淡的边，边缘主要靠散点收口，不画硬亮线。
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = gray(.34);
+        ctx.lineWidth = gap * .45;
+        ctx.beginPath();
+        for (let k = 24; k >= 0; k--) ctx.lineTo(-sidePts[k][0], sidePts[k][1]);
+        sidePts.forEach(([x, y]) => ctx.lineTo(x, y));
+        ctx.stroke();
+        // 下伞面：内缩的同形弧线，给出伞壁厚度。
+        ctx.strokeStyle = gray(.22);
+        ctx.lineWidth = gap * .35;
+        ctx.beginPath();
+        for (let k = 24; k >= 4; k--) ctx.lineTo(-sidePts[k][0] * .8, sidePts[k][1] * .62 + ry * .05);
+        for (let k = 4; k <= 24; k++) ctx.lineTo(sidePts[k][0] * .8, sidePts[k][1] * .62 + ry * .05);
+        ctx.stroke();
+        // 胃腔与柄：整只水母唯一的亮核，伞盖内部偏下的一小团，最亮的 `#%/@` 全在这里。
+        const sg = ctx.createRadialGradient(0, -ry * .06, 0, 0, -ry * .06, rx * .4);
+        sg.addColorStop(0, gray(1));
+        sg.addColorStop(.42, gray(.9));
+        sg.addColorStop(.76, gray(.6));
+        sg.addColorStop(1, gray(.32));
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(0, -ry * .06, rx * .38, ry * .3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = gray(.55);
+        ctx.beginPath();
+        ctx.moveTo(-rx * .16, -ry * .04);
+        ctx.quadraticCurveTo(-rx * .1, ry * .14, -rx * .24, ry * .32);
+        ctx.lineTo(rx * .24, ry * .32);
+        ctx.quadraticCurveTo(rx * .1, ry * .14, rx * .16, -ry * .04);
+        ctx.closePath();
+        ctx.fill();
+        // 伞缘环：外壳与亮核之间的一道环，比壳亮、比核暗。
+        ctx.strokeStyle = gray(.26);
+        ctx.lineWidth = gap * .35;
+        ctx.beginPath();
+        ctx.ellipse(0, rimY, rimX, rimH, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = gray(.58);
+        ctx.lineWidth = gap * .45;
+        ctx.beginPath();
+        ctx.ellipse(0, rimY, rimX, rimH, 0, 0, Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
+      function renderForm(form, t) {
+        const w = life.cols * life.cw, h = life.rows * life.ch;
+        shapeCtx.setTransform(SHAPE_SCALE / life.cw, 0, 0, SHAPE_SCALE / life.ch, 0, 0);
+        shapeCtx.globalAlpha = 1;
+        shapeCtx.fillStyle = '#000';
+        shapeCtx.fillRect(0, 0, w, h);
+        shapeCtx.lineCap = 'round';
+        shapeCtx.lineJoin = 'round';
+        // 烘焙管线：百合静态走条带+触须实时，命中失败回退全量实时；水母常走实时。
+        // SHAPE_SCALE=2 黑底保留；原 renderForm→sampleShape→…→paintGrid 管线不动。
+        if (form === 'lily') {
+          if (!lilyBlitStatic(t)) drawLily(shapeCtx, t, 'full');
+        } else drawJelly(shapeCtx, t);
+      }
+      function sampleShape() {
+        const { cols, rows, lum } = life;
+        const S = SHAPE_SCALE, stride = cols * S * 4;
+        const data = shapeCtx.getImageData(0, 0, cols * S, rows * S).data;
+        let c0 = cols, c1 = -1, r0 = rows, r1 = -1;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            let sum = 0;
+            for (let j = 0; j < S; j++) {
+              const base = (r * S + j) * stride + c * S * 4;
+              for (let i = 0; i < S; i++) sum += data[base + i * 4];
+            }
+            const l = sum / (S * S * 255);
+            lum[r * cols + c] = l;
+            if (l > .05) {
+              if (c < c0) c0 = c;
+              if (c > c1) c1 = c;
+              if (r < r0) r0 = r;
+              if (r > r1) r1 = r;
+            }
+          }
+        }
+        life.bbox = c1 < 0 ? null : { c0, c1, r0, r1 };
+      }
+      const level = a => Math.max(0, Math.min(ALPHA_LEVELS - 1, Math.round(a * (ALPHA_LEVELS - 1))));
+      function composeGrid(outline) {
+        const { cols, rows, lum, idx, lvl } = life;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const i = r * cols + c;
+            const l = lum[i];
+            if (!outline) {
+              if (life.form === 'jelly') {
+                if (l < .02) { idx[i] = 0; continue; }
+                // 水母：边缘不硬抽格，只让字符级别自然下降（`#`→`+=`→`:.`），
+                // 稠密区发光、外缘细字符透光。
+                const keep = Math.min(1, (l - .015) / .05);
+                if (hash01(i * 31 + 7) > keep) { idx[i] = 0; continue; }
+                idx[i] = 1 + Math.floor(Math.min(.999, l) * 8.4);
+                lvl[i] = level(.12 + l * .86);
+              } else {
+                // 百合沿用原采样规则，档位与阈值不变。
+                if (l < .04) { idx[i] = 0; continue; }
+                idx[i] = 1 + Math.floor(Math.min(.999, l) * 9);
+                lvl[i] = level(.3 + l * .6);
+              }
+              continue;
+            }
+            const left = c ? lum[i - 1] : 0, right = c < cols - 1 ? lum[i + 1] : 0;
+            const up = r ? lum[i - cols] : 0, down = r < rows - 1 ? lum[i + cols] : 0;
+            const gx = right - left, gy = down - up;
+            const inside = l > .06;
+            const edge = Math.abs(gx) + Math.abs(gy) > .18 || (inside && Math.min(left, right, up, down) <= .06);
+            if (!edge) { idx[i] = 0; continue; }
+            const ax = Math.abs(gx), ay = Math.abs(gy);
+            idx[i] = ax > ay * 1.8 ? GLYPH_INDEX['|'] : ay > ax * 1.8 ? GLYPH_INDEX['-'] : gx * gy > 0 ? GLYPH_INDEX['/'] : GLYPH_INDEX['\\'];
+            lvl[i] = ALPHA_LEVELS - 2;
+          }
+        }
+      }
+      function spawnEvent(key, now) {
+        const { cols, rows, bbox } = life;
+        if (key === 'boxes') {
+          const count = Math.random() < .3 ? randInt(2, 4) : 1;
+          const list = Array.from({ length: count }, () => {
+            const bw = randInt(6, 40), bh = randInt(3, 14);
+            return { c0: randInt(0, Math.max(0, cols - bw)), r0: randInt(0, Math.max(0, rows - bh)), w: bw, h: bh };
+          });
+          return { list, until: now + between(150, 500) };
+        }
+        if (key === 'outline') return { until: now + between(500, 1500) };
+        if (!bbox) return null;
+        if (key === 'blank') {
+          const count = randInt(1, 3);
+          const list = Array.from({ length: count }, () => {
+            const bw = randInt(4, 14), bh = randInt(2, 7);
+            return { c0: randInt(bbox.c0, Math.max(bbox.c0, bbox.c1 - bw)), r0: randInt(bbox.r0, Math.max(bbox.r0, bbox.r1 - bh)), w: bw, h: bh };
+          });
+          return { list, until: now + between(200, 600) };
+        }
+        const count = randInt(2, 4);
+        const bands = Array.from({ length: count }, () => ({ r0: randInt(bbox.r0, bbox.r1), h: randInt(1, 3) }));
+        return { bands, until: now + between(150, 400), nextRoll: 0, ops: null };
+      }
+      function updateEvents(ev, now) {
+        for (const key of Object.keys(ev)) {
+          const slot = ev[key];
+          if (slot.active && now >= slot.active.until) {
+            slot.active = null;
+            slot.next = now + between(2000, 6000);
+          } else if (!slot.active && now >= slot.next) {
+            slot.active = spawnEvent(key, now);
+            if (!slot.active) slot.next = now + 800;
+          }
+        }
+      }
+      function rollDamage(active, now) {
+        const { cols, bbox, idx } = life;
+        const ops = [];
+        for (const band of active.bands) {
+          for (let r = band.r0; r < Math.min(life.rows, band.r0 + band.h); r++) {
+            const c0 = bbox ? bbox.c0 : 0, c1 = bbox ? bbox.c1 : cols - 1;
+            const row = idx.slice(r * cols + c0, r * cols + c1 + 1);
+            for (let c = c0; c <= c1; c++) {
+              const roll = Math.random();
+              if (roll < .35) ops.push({ i: r * cols + c, g: 0 });
+              else if (roll < .65) {
+                const src = c - randInt(-3, 3);
+                ops.push({ i: r * cols + c, g: src >= c0 && src <= c1 ? row[src - c0] : 0 });
+              } else if (row[c - c0]) ops.push({ i: r * cols + c, g: SCRAMBLE_GLYPHS[randInt(0, SCRAMBLE_GLYPHS.length - 1)] });
+            }
+          }
+        }
+        active.ops = ops;
+        active.nextRoll = now + 80;
+      }
+      function applyEvents(ev, now) {
+        const { cols, rows, idx, lvl } = life;
+        if (ev.blank.active) {
+          for (const b of ev.blank.active.list) {
+            for (let r = b.r0; r < Math.min(rows, b.r0 + b.h); r++) idx.fill(0, r * cols + b.c0, r * cols + Math.min(cols, b.c0 + b.w));
+          }
+        }
+        if (ev.damage.active) {
+          const active = ev.damage.active;
+          if (!active.ops || now >= active.nextRoll) rollDamage(active, now);
+          for (const op of active.ops) {
+            idx[op.i] = op.g;
+            if (op.g) lvl[op.i] = Math.max(lvl[op.i], 4);
+          }
+        }
+        if (ev.boxes.active) {
+          const plus = GLYPH_INDEX['+'], dash = GLYPH_INDEX['-'], bar = GLYPH_INDEX['|'];
+          for (const b of ev.boxes.active.list) {
+            const r1 = Math.min(rows - 1, b.r0 + b.h - 1), c1 = Math.min(cols - 1, b.c0 + b.w - 1);
+            for (let c = b.c0; c <= c1; c++) {
+              const corner = c === b.c0 || c === c1;
+              for (const r of [b.r0, r1]) { idx[r * cols + c] = corner ? plus : dash; lvl[r * cols + c] = 5; }
+            }
+            for (let r = b.r0 + 1; r < r1; r++) {
+              for (const c of [b.c0, c1]) { idx[r * cols + c] = bar; lvl[r * cols + c] = 5; }
+            }
+          }
+        }
+      }
+      function makeGlitchBands() {
+        const { cols, rows } = life;
+        const bands = Array.from({ length: randInt(5, 10) }, () => ({
+          r0: randInt(0, rows - 1), h: randInt(1, 4),
+          shift: randInt(2, 18) * (Math.random() < .5 ? -1 : 1),
+          scramble: Math.random() < .5, bright: Math.random() < .35
+        }));
+        const drops = Array.from({ length: randInt(1, 3) }, () => {
+          const bw = randInt(10, Math.max(12, cols >> 1)), bh = randInt(2, 10);
+          return { c0: randInt(0, Math.max(0, cols - bw)), r0: randInt(0, Math.max(0, rows - bh)), w: bw, h: bh };
+        });
+        return { bands, drops, split: between(3, 9) };
+      }
+      function startGlitch(now) {
+        // 整屏信号故障优先：它正在撕裂时把形态切换往后推，等它收干净再硬切。
+        if (signalState) { life.formUntil = now + between(600, 1400); return; }
+        const duration = between(100, 250);
+        life.glitch = { until: now + duration, switchAt: now + duration * between(.35, .6), switched: false, nextBands: now + 40, ...makeGlitchBands() };
+      }
+      function applyGlitch() {
+        const { cols, rows, idx, lvl, rowShift, glitch } = life;
+        for (const band of glitch.bands) {
+          for (let r = band.r0; r < Math.min(rows, band.r0 + band.h); r++) {
+            rowShift[r] = band.shift;
+            if (!band.scramble && !band.bright) continue;
+            for (let c = 0; c < cols; c++) {
+              const i = r * cols + c;
+              if (!idx[i]) continue;
+              if (band.scramble && Math.random() < .5) idx[i] = SCRAMBLE_GLYPHS[randInt(0, SCRAMBLE_GLYPHS.length - 1)];
+              if (band.bright) lvl[i] = ALPHA_LEVELS - 1;
+            }
+          }
+        }
+        for (const d of glitch.drops) {
+          for (let r = d.r0; r < Math.min(rows, d.r0 + d.h); r++) idx.fill(0, r * cols + d.c0, r * cols + Math.min(cols, d.c0 + d.w));
+        }
+      }
+      // 当背景用：整体亮度按比例压一档，只乘不调色，基色与字符逻辑都不动。
+      const BG_DIM = .85;
+      function paintGrid() {
+        const { cols, rows, cw, ch, dpr, idx, lvl, rowShift, atlases, glitch } = life;
+        const w = space.clientWidth, h = space.clientHeight;
+        lifeCtx.clearRect(0, 0, w, h);
+        const baseAtlas = life.form === 'jelly' ? atlases.base : atlases.lilyBase;
+        const passes = glitch
+          ? [[atlases.r, -glitch.split], [atlases.g, 0], [atlases.b, glitch.split]]
+          : [[baseAtlas, 0]];
+        lifeCtx.globalCompositeOperation = glitch ? 'lighter' : 'source-over';
+        lifeCtx.globalAlpha = BG_DIM;
+        for (const [atlas, offset] of passes) {
+          for (let r = 0; r < rows; r++) {
+            const shift = rowShift[r];
+            const y = r * ch;
+            for (let c = 0; c < cols; c++) {
+              const i = r * cols + c;
+              const g = idx[i];
+              if (!g) continue;
+              const cc = ((c + shift) % cols + cols) % cols;
+              lifeCtx.drawImage(atlas, g * cw * dpr, lvl[i] * ch * dpr, cw * dpr, ch * dpr, cc * cw + offset, y, cw, ch);
+            }
+          }
+        }
+        lifeCtx.globalCompositeOperation = 'source-over';
+        lifeCtx.globalAlpha = 1;
+      }
+      function lifeFrame(delta) {
+        life.time += delta;
+        const now = life.time;
+        if (!life.glitch && now - life.lastFrame < 33) return;
+        life.lastFrame = now;
+        if (!life.glitch && now >= life.formUntil) startGlitch(now);
+        if (life.glitch) {
+          if (!life.glitch.switched && now >= life.glitch.switchAt) {
+            life.glitch.switched = true;
+            life.form = life.form === 'lily' ? 'jelly' : 'lily';
+            life.formUntil = now + between(8000, 12000);
+            // 进入画面的形态换一套全新事件表：隐藏期间它的计时器是冻结的，
+            // 沿用旧表会在重见瞬间把到期的四个事件一次性补齐。
+            life.events[life.form] = makeEvents(now);
+          }
+          if (now >= life.glitch.until) life.glitch = null;
+          else if (now >= life.glitch.nextBands) {
+            Object.assign(life.glitch, makeGlitchBands(), { nextBands: now + 40 });
+          }
+        }
+        renderForm(life.form, now);
+        sampleShape();
+        const ev = life.events[life.form];
+        updateEvents(ev, now);
+        composeGrid(!!ev.outline.active);
+        applyEvents(ev, now);
+        life.rowShift.fill(0);
+        if (life.glitch) applyGlitch();
+        paintGrid();
+      }
+      function paintStaticLife() {
+        renderForm('lily', 0);
+        sampleShape();
+        composeGrid(false);
+        life.rowShift.fill(0);
+        paintGrid();
+      }
+      // 复位：清残留故障、两套事件表从此刻重新计时、形态时长重新抽取。
+      // 页面切回可见或系统减弱动画偏好变化时调用，避免恢复瞬间补播一整批到期事件。
+      function resetLife() {
+        if (!life.idx) return;
+        const now = life.time;
+        life.glitch = null;
+        life.lastFrame = -1e9;
+        life.rowShift.fill(0);
+        life.events.lily = makeEvents(now);
+        life.events.jelly = makeEvents(now);
+        life.formUntil = now + between(8000, 12000);
+        if (reducedMotion.matches) paintStaticLife();
+      }
+      function initLife() {
+        sizeLife();
+        resetLife();
+        // 烘焙在首帧之后分片异步建，不阻塞开叠层；reduced-motion 时跳过。
+        lilyRequestBuild();
+      }
+      // 释放钩子：关叠层/回放成功/pagehide 共用（条带宽高置 0 并置空）。
+      window.__nmLilyRelease = lilyRelease;
+      window.__nmLilyRebuild = () => { lilyRelease(); lilyRequestBuild(); };
+      window.addEventListener('pagehide', lilyRelease);
+      // 摘要内容由外层接入脚本改写（见文件末尾）；这里只取数组引用，打字机不知道内容从哪来
+      const summaries = window.NM_SUMMARIES || ['', '', '无存档'];
+      const captions = Array.from(document.querySelectorAll('.summary'));
+      const spans = captions.map(caption => caption.querySelector('.summary-text'));
+      const reading = document.getElementById('reading');
+      const characterInterval = 65;
+      const holdDuration = 3000;
+      const blankDuration = 500;
+      let slot = 0, character = 0, phase = 'blank', remaining = blankDuration;
+      let summaryTimer = 0, summaryDeadline = 0;
+      let lastTime = 0, lastSignalTime = 0, frameId = 0;
+      function advanceSummary() {
+        if (phase === 'blank') {
+          character = 0;
+          phase = 'typing';
+          captions[slot].dataset.phase = 'typing';
+        }
+        if (phase === 'typing') {
+          character++;
+          spans[slot].textContent = summaries[slot].slice(0, character);
+          if (character >= summaries[slot].length) {
+            phase = 'hold';
+            captions[slot].dataset.phase = 'hold';
+            reading.textContent = `存档${['一', '二', '三'][slot]}。${summaries[slot]}`;
+            remaining = holdDuration;
+          } else {
+            remaining = characterInterval;
+          }
+          return;
+        }
+        spans[slot].textContent = '';
+        captions[slot].dataset.phase = 'blank';
+        reading.textContent = '';
+        slot = (slot + 1) % summaries.length;
+        phase = 'blank';
+        remaining = blankDuration;
+      }
+      function scheduleSummary() {
+        clearTimeout(summaryTimer);
+        summaryDeadline = performance.now() + remaining;
+        summaryTimer = setTimeout(() => {
+          summaryTimer = 0;
+          advanceSummary();
+          scheduleSummary();
+        }, remaining);
+      }
+      function tick(time) {
+        const delta = lastTime ? time - lastTime : 0;
+        lastTime = time;
+        if (!reducedMotion.matches) {
+          motionTime += delta;
+          advanceEffects(performance.now());
+          lifeFrame(delta);
+          // 空存档机每 70ms 重绘一次，机内特效（颗粒/错位/亮带）才跟得上观感；
+          // 哪几台是空机由存档状态决定（renderSlotScreens），未登记时保持视觉稿原状
+          if (motionTime - lastSignalTime >= 70) {
+            renderSlotScreens();
+            lastSignalTime = motionTime;
+          }
+        }
+        const titleNow = performance.now();
+        if (titleNow >= nextTitleAt) advanceTitle(titleNow);
+        frameId = requestAnimationFrame(tick);
+      }
+      // 暂停后台页时钟，避免返回后跳过记忆或补播大量动画帧。
+      document.addEventListener('visibilitychange', () => {
+        cancelAnimationFrame(frameId);
+        lastTime = 0;
+        resetEffects();
+        resetLife();
+        space.toggleAttribute('data-paused', document.hidden);
+        if (document.hidden) {
+          if (summaryTimer) remaining = Math.max(0, summaryDeadline - performance.now());
+          clearTimeout(summaryTimer);
+          summaryTimer = 0;
+        } else {
+          scheduleSummary();
+          frameId = requestAnimationFrame(tick);
+        }
+      });
+      paintAtmosphere();
+      paintCoast();
+      paintForest();
+      paintSignal();
+      screens = ['coast', 'forest', 'signal'].map(id => {
+        const canvas = document.getElementById(id);
+        return { canvas, context: canvas.getContext('2d'), base: snapshotCanvas(canvas) };
+      });
+      reducedMotion.addEventListener('change', () => {
+        resetEffects();
+        resetLife();
+        // reduced-motion 开启即释放烘焙并停建，关闭则重建。
+        if (window.__nmLilyRelease) window.__nmLilyRelease();
+        if (!reducedMotion.matches && window.__nmLilyRebuild) window.__nmLilyRebuild();
+      });
+      sizeOverlay();
+      initLife();
+      window.addEventListener('resize', () => {
+        sizeOverlay();
+        sizeLife();
+        // 改尺寸会换掉格网与位移数组，进行中的故障按旧尺寸算的行条带就地作废。
+        life.glitch = null;
+        // resize 重建烘焙：旧条带先释放，尺寸稳定后分片重建；reduced-motion 跳过。
+        if (window.__nmLilyRelease) window.__nmLilyRelease();
+        if (!reducedMotion.matches && window.__nmLilyRebuild) {
+          setTimeout(() => window.__nmLilyRebuild(), 0);
+        }
+        if (reducedMotion.matches) paintStaticLife();
+        // 改尺寸会把 overlay 画布清空，爆发中要连雪花一起重画，否则故障只剩位移。
+        if (signalState) paintOverlayNoise(signalState.tier.noise, buildBandMap(signalState.tier));
+      });
+      showTitle(0);
+      resetEffects();
+      space.toggleAttribute('data-paused', document.hidden);
+      if (!document.hidden) {
+        scheduleSummary();
+        frameId = requestAnimationFrame(tick);
+      }
+    })();
+  </script>
+
+  <!-- DEMO 接入改动：本页除上面三个按钮的文案外，只有这一小段逻辑，视觉脚本原样未动。
+       - 点「重返」＝离开存档界面，交回父页关掉叠层（父页 anchors/anchors.js 监听这条消息）；
+         单独打开本页时没有父页，点击不做任何事。
+       - 点任一按钮＝选中：固定在悬浮态（.is-on，与 :hover 同一组声明），直到点另一个。 -->
+  <script>
+    (function () {
+      'use strict';
+      var actions = Array.prototype.slice.call(document.querySelectorAll('.actions .action'));
+
+      actions.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          actions.forEach(function (b) {
+            b.classList.toggle('is-on', b === btn);
+          });
+          /* 按键音：记录 / 回溯 / 重返三个按钮共用一声，声音归父页（子页没有音频上下文）。
+             这条监听注册在「重返」的关叠层监听之前，所以按键音一定先发出、后关闭；
+             顺序反了父页那边已经退出，这一声会被丢掉。 */
+          if (window.parent !== window) window.parent.postMessage({ type: 'nm:anchors-key' }, '*');
+        });
+      });
+
+      var back = document.querySelector('.actions [data-nm-close]');
+      if (!back) return;
+      back.addEventListener('click', function () {
+        // 关叠层释放烘焙显存：条带宽高置 0 并置空。
+        if (window.__nmLilyRelease) window.__nmLilyRelease();
+        if (window.parent === window) return;
+        window.parent.postMessage({ type: 'nm:anchors-close' }, '*');
+      });
+    })();
+  </script>
+
+  <script>
+    /* 按钮动效保护（移动端）：面板会立刻盖住按钮，业务晚 600ms 再执行，让按动效播完。
+       只拦按钮/[role=button] 的真实点击；程序触发的 click、非按钮、其他事件原样放行。 */
+    (function () {
+      if (window.__pressDelayOn) return;
+      window.__pressDelayOn = true;
+      document.addEventListener('click', function (e) {
+        if (!e.isTrusted || e.__pd) return;
+        var t = e.target && e.target.closest ? e.target.closest('button, [role="button"]') : null;
+        if (!t || t.disabled) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setTimeout(function () {
+          var ev;
+          try {
+            ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+          } catch (err) {
+            ev = document.createEvent('MouseEvents');
+            ev.initEvent('click', true, true);
+          }
+          ev.__pd = true;
+          t.dispatchEvent(ev);
+        }, 600);
+      }, true);
+    })();
+  </script>
+
+
+  <!-- 存档接入段：与父页握手 + 交互流程。
+       - 交互顺序：先点「记录」/「回溯」定操作 → 再点机器定槽位 → 确认提示 → 才执行；
+         点机器不直接封存/启封，没定操作时点机器只提示
+       - 确认条两态一致：不论记录还是回溯，条上都是「删除文档 / 提示文字 / 确认 / 取消」四格同一套排版；
+         删除只删该槽存档，不启封、也不关叠层
+       - 确认键音：点「确认」先发 nm:anchors-confirm（父页 anchors/audio.js 放声），
+         记录/回溯共用这一声；「删除文档」不出声（它按结果另有声音，见下）
+       - 取消键音：点确认条上的「取消」发 nm:anchors-cancel，父页放 assets/audio/arc-card-press.wav
+         （与馆藏室三张状态卡同一枚金属按键）；Esc 收条不发这条，键盘撤回不出声
+       - 按键音：点「记录」「回溯」「重返」各发一条 nm:anchors-key（同一个声音，三个按钮共用）；
+         点机器（槽位）不发按键音，改发上面的确认音（见下一条）。
+         「重返」的键音先于关叠层消息发出，否则父页已退出、这一声会被丢掉
+       - 小电视（三个机器图）的按动音：点下去真的弹出确认条（记录至此处？/ 回溯至此处？）才响一声，
+         发 nm:anchors-tap，父页放 assets/audio/switch-press.wav（轻按开关，与抽屉头 SET / OUT 同一枚），
+         不是「确认」键那一枚；只弹 toast 的两种点击（没定操作、空槽启封）到不了弹条那一步，所以不出声
+       - 删除的声音不在这里发：点「删除文档」只发删除请求，成功响三连音、失败回落到按键音，
+         都由父页按结果派发（见 anchors.js 的 deleteFeedback），所以不会新旧两声叠在一起
+       - 空槽按存档状态显示原有花屏：登记 window.NM_EMPTY_SLOTS，视觉脚本按状态重绘
+       - 数据留在父页：子页只发请求、只显示父页算好的摘要（file:// 下父子不同源）
+       - 摘要文本走 window.NM_SUMMARIES：视觉脚本的打字机照旧轮播，只是内容换了 -->
+  <style>
+    .nm-toast {
+      position: absolute; left: 50%; bottom: 4.5vh;
+      margin: 0; padding: 7px 15px;
+      font-size: 13px; letter-spacing: 1px; line-height: 1.6;
+      color: var(--paper); background: transparent;
+      border: 1px solid #a8b1a359; border-radius: 2px;
+      white-space: pre-line; text-align: center;
+      opacity: 0; transform: translate(-50%, 8px); pointer-events: none;
+      transition: opacity .3s ease, transform .3s ease;
+      z-index: 6;
+    }
+    .nm-toast.on { opacity: 1; transform: translate(-50%, 0); }
+    .memory { outline: none; }
+    .nm-confirm {
+      position: absolute; left: 50%; bottom: 4.5vh;
+      margin: 0; padding: 7px 15px;
+      font-size: 13px; letter-spacing: 1px; line-height: 1.6;
+      color: #eaeee0;
+      border: 1px solid transparent; /* 四角括号框：只画四角 L 型线段，不描整圈 */
+      background:
+        linear-gradient(#a8b1a359, #a8b1a359) left top / 12px 1px no-repeat,
+        linear-gradient(#a8b1a359, #a8b1a359) left top / 1px 12px no-repeat,
+        linear-gradient(#a8b1a359, #a8b1a359) right top / 12px 1px no-repeat,
+        linear-gradient(#a8b1a359, #a8b1a359) right top / 1px 12px no-repeat,
+        linear-gradient(#a8b1a359, #a8b1a359) left bottom / 12px 1px no-repeat,
+        linear-gradient(#a8b1a359, #a8b1a359) left bottom / 1px 12px no-repeat,
+        linear-gradient(#a8b1a359, #a8b1a359) right bottom / 12px 1px no-repeat,
+        linear-gradient(#a8b1a359, #a8b1a359) right bottom / 1px 12px no-repeat,
+        #000; /* 底色改成与背景一致的纯黑 */
+      white-space: pre-line; text-align: center;
+      display: flex; gap: 12px; align-items: center; justify-content: center;
+      opacity: 0; transform: translate(-50%, 8px); pointer-events: none;
+      transition: opacity .3s ease, transform .3s ease;
+      min-width: min(420px, 92vw); /* 留白=框宽−内容宽：内容约340px，420px 时留白约为原 480px 版的一半 */
+      z-index: 6;
+    }
+    .nm-confirm.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+    .nm-confirm button {
+      font: inherit; letter-spacing: 1px;
+      color: #eaeee0; background: transparent;
+      border: 1px solid #a8b1a359; border-radius: 2px;
+      padding: 3px 12px;
+    }
+    /* 删除：独占最左，纯文字（不带框），琥珀橙字；
+       margin-right:auto 把它与右侧操作组之间的空档变成弹性留白 */
+    .nm-confirm .nm-del {
+      color: #fdac51;
+      border: 1px solid transparent;
+      background: transparent;
+      margin-right: auto;
+    }
+    .nm-confirm button:hover {
+      color: #0b0f0e; background: #eaeee0; border-color: #eaeee0; /* 反色：深字浅底，与提示框底色互换 */
+    }
+    @media (prefers-reduced-motion: reduce) { .nm-toast, .nm-confirm { transition: none; } }
+  </style>
+  <!-- 选中特效：抄自 gemini-code-1795273861130.html（复古 CRT 小电视 · 选中高亮与玻璃反光）。
+       类名对应：.tv-unit → .memory，.tv-casing → .crt-tv-unit，.crt-screen → .crt-tube，
+       .tv-title → .summary；色散反光分两层 —— .crt-chromatic-leak 是机身原有的常亮漏光，
+       .crt-chromatic-rainbow 是照参考 .crt-chromatic-spot 新增、只在小电视亮起时浮现的红→青彩虹反光；
+       .crt-glass-reflection / .crt-glass-sheen 也是新增层，结构已插进每台机器的 .crt-tube。
+       选中态用 .is-selected，由下面存档接入段的 pendingSlot 驱动（点机器选中、取消/确认后撤掉）。
+       与参考的唯一差异：没抄「未选中时 crt-screen 压暗到 brightness .62」那条基线，
+       本页机器的日常观感原样保留，只加悬停/选中的提亮与反光。 -->
+  <style>
+    /* 统一光标：本页只用系统箭头 */
+    html,body,*{cursor:default !important}
+    /* 机身整体：只用系统默认光标，悬停不做位移 */
+
+    /* 标签文字（对应参考 .tv-title）：选中或悬停时变亮并带微弱发光 */
+    .memory:hover .summary,
+    .memory.is-selected .summary {
+      color: #e6f0ec;
+      text-shadow: 0 0 12px rgba(200, 235, 225, 0.45);
+      transition: color 0.35s ease, text-shadow 0.35s ease;
+    }
+
+    /* 机身外壳（对应参考 .tv-casing）：边框提亮 + 红蓝色散外发光增强。
+       保留本页原有的落影与两条内阴影，只在后面追加参考那几层色散 */
+    .crt-tv-unit { transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+    .memory:hover .crt-tv-unit,
+    .memory.is-selected .crt-tv-unit {
+      border-color: #4c565e; /* 参考的机身描边色（暗板岩）；早先用的浅灰在暗底上会多出一条亮框 */
+      box-shadow:
+        0 13px 33px rgba(0, 0, 0, 0.95),
+        -5px 0 22px rgba(255, 70, 90, 0.28),
+        5px 0 22px rgba(70, 210, 255, 0.32),
+        0 0 38px rgba(170, 225, 255, 0.22),
+        inset 0 1px 2px rgba(255, 255, 255, 0.28),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    /* 【核心效果 1】屏幕高亮与内发光（对应参考 .crt-screen 的 filter / box-shadow）
+       数值按管径缩放：参考的显像管是 310×196，22px 内发光只占管高 11%，是一圈边缘光；
+       本页显像管实测 115×68，22px 会糊满整块屏、四周亮成白边，屏幕看着像凸出来。
+       内发光 22→5px，并去掉 18px 的外发光（外壳只是包住显像管，外发光会被机身裁掉、
+       只剩一圈亮边糊在机身边缘）；提亮的滤镜照抄 */
+    .crt-tube { transition: filter 0.38s ease, box-shadow 0.38s ease; }
+    .memory:hover .crt-tube,
+    .memory.is-selected .crt-tube {
+      filter: brightness(1.22) contrast(1.18);
+      box-shadow:
+        0 0 0 1.5px #050608,
+        inset 0 0 5px rgba(210, 240, 255, 0.3);
+    }
+
+    /* 底部信号色斑（对应参考 .crt-chromatic-spot）：平时压暗，选中时亮起 */
+    .crt-chromatic-leak { opacity: 0.6; transition: opacity 0.35s ease; }
+    .memory:hover .crt-chromatic-leak,
+    .memory.is-selected .crt-chromatic-leak { opacity: 1; }
+
+    /* 【彩虹反光】亮起时左下角浮现的那道红→青色散，照参考 .crt-chromatic-spot：
+       底部左起、横向一小段、两端红/青、blur。参考是 310px 管宽配 44px（14%）6px 高（3%），
+       本页管子 115×68，取 16% × 3.5%，模糊 3px→2px，比例与参考对齐，不再多插橙绿中段 */
+    .crt-chromatic-rainbow {
+      position: absolute; bottom: 3%; left: 15%;
+      width: 16%; height: 3.5%;
+      border-radius: 50%;
+      background: linear-gradient(
+        90deg,
+        rgba(255, 50, 70, 0.55) 0%,
+        rgba(50, 210, 255, 0.65) 100%
+      );
+      filter: blur(2px);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .memory:hover .crt-chromatic-rainbow,
+    .memory.is-selected .crt-chromatic-rainbow { opacity: 1; }
+
+    /* 【核心效果 2】CRT 弧面玻璃反光层：平时只留极微弱环境反光，选中时浮现。
+       高光强度与内缘描边按管径调低：参考的管高 196px，本页只有 68px，
+       同样的 0.42 白顶光会把整块小屏糊成一片、再叠上 0.55 的内缘亮线就看着像玻璃鼓出来；
+       这里顶光 0.42→0.24、斜光 0.22→0.12、内缘 0.55→0.34、选中不透明度 1→0.72 */
+    .crt-glass-reflection {
+      position: absolute; inset: 0; pointer-events: none; z-index: 4;
+      border-radius: inherit;
+      opacity: 0.12;
+      transition: opacity 0.4s ease;
+      background:
+        /* 1. 顶部弧形主高光 */
+        radial-gradient(
+          120% 75% at 50% -15%,
+          rgba(255, 255, 255, 0.24) 0%,
+          rgba(255, 255, 255, 0.08) 48%,
+          rgba(255, 255, 255, 0) 52%
+        ),
+        /* 2. 左上到右下的斜向玻璃光泽 */
+        linear-gradient(
+          130deg,
+          rgba(255, 255, 255, 0.12) 0%,
+          rgba(255, 255, 255, 0.03) 35%,
+          transparent 55%
+        );
+      /* 参考在这里还有两条玻璃内缘亮线（inset 0 1.5px 2px 白 / inset 0 -2px 4px 蓝）：
+         本页显像管只有 68px 高，这两条 1.5~2px 的亮线紧贴管沿，和下面的暗边框并排，
+         放大后就是用户说的「两条线」——看着像屏幕边缘翘起来。这里去掉，改由暗角与内发光收边 */
+    }
+    .memory:hover .crt-glass-reflection,
+    .memory.is-selected .crt-glass-reflection { opacity: 0.72; }
+
+    /* 【核心效果 3】选中瞬间的动态玻璃扫光（Sheen） */
+    .crt-glass-sheen {
+      position: absolute;
+      top: -20%;
+      left: -120%;
+      width: 65%;
+      height: 140%;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.05) 30%,
+        rgba(255, 255, 255, 0.35) 50%,
+        rgba(255, 255, 255, 0.05) 70%,
+        transparent 100%
+      );
+      transform: skewX(-24deg);
+      pointer-events: none;
+      z-index: 5;
+    }
+    .memory:hover .crt-glass-sheen,
+    .memory.is-selected .crt-glass-sheen {
+      animation: glassSweep 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes glassSweep {
+      0% { left: -120%; }
+      100% { left: 160%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .memory:hover .crt-glass-sheen,
+      .memory.is-selected .crt-glass-sheen { animation: none; }
+    }
+  </style>
+  <script>
+    (function () {
+      'use strict';
+
+      var SLOT_COUNT = 3;
+      var SLOT_NAMES = ['一', '二', '三'];
+      var figures = Array.prototype.slice.call(document.querySelectorAll('.anchors .memory'));
+      var actions = Array.prototype.slice.call(document.querySelectorAll('.actions .action'));
+      var saveBtn = actions[0];
+      var loadBtn = actions[1];
+      var summaries = window.NM_SUMMARIES || [];
+      var slots = [null, null, null];
+      var mode = '';        // '' | 'save' | 'load'：先点按钮定操作类型
+      var pendingSlot = 0;  // 确认提示正对着哪台机器
+      var toastTimer = 0;
+
+      var space = document.querySelector('.space');
+      var toastEl = document.createElement('p');
+      toastEl.className = 'nm-toast';
+      toastEl.setAttribute('role', 'status');
+      toastEl.setAttribute('aria-live', 'polite');
+      if (space) space.appendChild(toastEl);
+
+      /* 确认提示：记录/回溯都必须经它确认；风格与 toast 同族（CRT 暗底描边） */
+      var confirmEl = document.createElement('p');
+      confirmEl.className = 'nm-confirm';
+      confirmEl.setAttribute('role', 'dialog');
+      confirmEl.setAttribute('aria-live', 'polite');
+      var confirmText = document.createElement('span');
+      var yesBtn = document.createElement('button');
+      yesBtn.type = 'button';
+      yesBtn.textContent = '确认';
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'nm-del';
+      delBtn.textContent = '删除文档';
+      var noBtn = document.createElement('button');
+      noBtn.type = 'button';
+      noBtn.textContent = '取消';
+      confirmEl.appendChild(delBtn); // 删除独占最左；与右侧操作组之间留弹性空档
+      confirmEl.appendChild(confirmText);
+      confirmEl.appendChild(yesBtn);
+      confirmEl.appendChild(noBtn);
+      if (space) space.appendChild(confirmEl);
+
+      function toast(text) {
+        if (!toastEl) return;
+        toastEl.textContent = text;
+        toastEl.classList.add('on');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
+      }
+
+      function post(msg) {
+        if (window.parent === window) return; // 单独打开本页时没有父页
+        window.parent.postMessage(msg, '*');
+      }
+
+      function slotAt(i) {
+        var s = slots[i];
+        return s && s.at ? s : null;
+      }
+
+      function showConfirm(text) {
+        confirmText.textContent = text;
+        confirmEl.classList.add('on');
+        /* 按动音（轻按开关那一枚）：点小电视真的进到这一步（记录至此处？/ 回溯至此处？）才响一声。
+           声音归父页（子页没有音频上下文，静音也由父页的 DICE 管），这里只发一条 nm:anchors-tap，
+           与抽屉头 SET / OUT 同一枚素材（assets/audio/switch-press.wav）——提示出现＝这次点击触发了操作。
+           触发不了的那两种点击只走 toast（选择行动 / 空槽无法启封），到不了这里，所以不出声。 */
+        post({ type: 'nm:anchors-tap' });
+      }
+      function hideConfirm() {
+        confirmEl.classList.remove('on');
+        pendingSlot = 0;
+        markSelected(-1);
+      }
+
+      /* 选中特效：机器的 .is-selected 只跟着 pendingSlot 走——点机器点亮，
+         确认 / 取消 / 删档 / 改操作类型时一起撤掉。效果声明在上面的「选中特效」段 */
+      function markSelected(index) {
+        figures.forEach(function (fig, i) {
+          fig.classList.toggle('is-selected', i === index);
+        });
+      }
+
+      /* 第一步：先点「记录」或「回溯」定操作类型（按钮选中态沿用原有的 .is-on 逻辑） */
+      saveBtn.addEventListener('click', function () { mode = 'save'; hideConfirm(); });
+      loadBtn.addEventListener('click', function () { mode = 'load'; hideConfirm(); });
+
+      /* 第二步：点机器定槽位。没定操作只提示不执行；空槽不给启封 */
+      function requestSlot(i) {
+        if (!mode) return toast('选择行动');
+        if (mode === 'load' && !slotAt(i)) return toast(REASON.empty);
+        pendingSlot = i + 1;
+        markSelected(i);
+        /* 「删除文档」两种模式都留在条上：回溯态与记录态共用同一套按钮和排版。
+           条内顺序固定「删除 → 文字 → 确认 → 取消」，删除靠 margin-right:auto 顶到最左。 */
+        showConfirm(mode === 'save' ? '记录至此处？' : '回溯至此处？');
+        yesBtn.focus();
+      }
+
+      figures.forEach(function (fig, i) {
+        var label = fig.getAttribute('aria-label') || '存档';
+        fig.tabIndex = 0;
+        fig.setAttribute('role', 'button');
+        fig.setAttribute('aria-label', label + ' · 第' + SLOT_NAMES[i] + '槽');
+        fig.addEventListener('click', function () { requestSlot(i); });
+        fig.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+            e.preventDefault();
+            requestSlot(i);
+          }
+        });
+      });
+
+      /* 第三步：确认后才执行；取消或 Esc 只收回提示，不改变已选操作 */
+      yesBtn.addEventListener('click', function () {
+        if (!pendingSlot || !mode) return hideConfirm();
+        /* 确认键音先发：父页收到就响。录音在父页（子页没有音频上下文，
+           静音也归父页的 DICE 管），这里只发一条，不管播放。
+           先发确认、后发存取：load 成功时父页会立刻关叠层，顺序反了这一声就赶不上。 */
+        post({ type: 'nm:anchors-confirm' });
+        post({ type: mode === 'save' ? 'nm:anchors-save' : 'nm:anchors-load', slot: pendingSlot });
+        hideConfirm();
+      });
+      noBtn.addEventListener('click', function () {
+        /* 取消键音：与馆藏室三张状态卡同一枚金属按键。声音归父页，这里只发一条 nm:anchors-cancel。
+           Esc 收条走下面那一支，不发事件，所以键盘撤回不出声；「删除文档」也不发这条。 */
+        post({ type: 'nm:anchors-cancel' });
+        hideConfirm();
+      });
+      delBtn.addEventListener('click', function () {
+        /* 记录 / 回溯两种模式都能删：条上的按钮两态一致，行为也一致；
+           删的只是这一槽的存档，不会顺手启封（load 仍要点「确认」）。
+           这里刻意不发按键音：删除的声音由父页按结果给——成功一声三连音、失败回落到按键音，
+           点下就响会与随后那一声叠在一起。 */
+        if (!pendingSlot || !mode) return hideConfirm();
+        post({ type: 'nm:anchors-delete', slot: pendingSlot });
+        hideConfirm();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && pendingSlot) hideConfirm();
+      });
+
+      /* 空槽状态登记：视觉脚本据此重绘（空槽一律原有花屏，有存档显示底帧） */
+      function applySlots(list) {
+        if (!Array.isArray(list)) return;
+        var i;
+        for (i = 0; i < SLOT_COUNT; i += 1) slots[i] = list[i] || null;
+        var empty = [];
+        for (i = 0; i < SLOT_COUNT; i += 1) empty[i] = !slotAt(i);
+        window.NM_EMPTY_SLOTS = empty;
+        if (typeof window.NM_SLOT_PAINT === 'function') window.NM_SLOT_PAINT();
+      }
+
+      /* 只改数组里的字符串：视觉脚本持有同一个数组，下一轮打字时就是新内容 */
+      function applySummaries(list) {
+        if (!Array.isArray(list)) return;
+        for (var i = 0; i < SLOT_COUNT; i += 1) {
+          if (typeof list[i] === 'string') summaries[i] = list[i];
+        }
+      }
+
+      var REASON = {
+        empty: '空槽无法启封',
+        version: '存档与当前剧情数据集不匹配',
+        schema: '存档格式版本不认',
+        corrupt: '存档数据异常，无法启封',
+        write: '这台机器写不进磁带'
+      };
+
+      window.addEventListener('message', function (e) {
+        var d = e.data;
+        if (!d || typeof d !== 'object') return;
+        if (d.type === 'nm:anchors-data') {
+          applySlots(d.slots);
+          applySummaries(d.summaries);
+          return;
+        }
+        if (d.type !== 'nm:anchors-result') return;
+        applySlots(d.slots);
+        applySummaries(d.summaries);
+        // load 成功父页随即关叠层：提前释放烘焙条带（宽高置 0 并置空）。
+        if (d.action === 'load' && d.ok && window.__nmLilyRelease) window.__nmLilyRelease();
+        if (d.action === 'save') {
+          toast(d.ok ? '已封存到第' + SLOT_NAMES[d.slot - 1] + '槽' : REASON[d.reason] || '封存失败');
+        } else if (d.action === 'load' && !d.ok) {
+          toast(REASON[d.reason] || '启封失败');
+        } else if (d.action === 'delete') {
+          toast(d.ok ? '已删除第' + SLOT_NAMES[d.slot - 1] + '槽存档'
+                     : d.reason === 'empty' ? '空槽没有存档' : REASON[d.reason] || '删除失败');
+        }
+        // load 成功时叠层会被父页关掉，这里不提示
+      });
+
+      post({ type: 'nm:anchors-ready' });
+    })();
+  </script>
+</body>
+</html>

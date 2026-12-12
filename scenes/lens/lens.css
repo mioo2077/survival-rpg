@@ -1,0 +1,35 @@
+/* ============================================================
+   LENS · 公共镜头效果（颗粒 / 暗角）
+   - 不随场景替换，不依赖 .stage 内部结构
+   - 层序：#scene 下 stage(0) < fx(1) < lens(2) < chrome(3)
+   - 颗粒强度/周期仍取自 #scene 上的 --grain-o / --grain-ms（继承，不在此重复定义）
+   ============================================================ */
+
+/* ===== 四层容器：只管定位与层序，不承载内容 =====
+   层序必须压在 #squad（z-index:6，挂在 #app 上）之下，否则暗角/界面会盖住队伍标签。
+
+   与改造前的一次已知调换（四层容器只能各给一个 z-index，无法把 .grain 和暗角拆开夹住 #ash）：
+     改造前绘制顺序：.road(0) → .grain → #ash → #scene::after → .place/.pin(3) → .snd/#tray/.dock(4)
+     现状绘制顺序：.stage(0) → #ash(fx 1) → .grain(lens 2) → .lens::after → .chrome(3)
+   只调换了 .grain 与 #ash 这一对；暗角仍在 #ash 之上（与原一致）。两者都是低透明度层，
+   颗粒 3% 噪声叠在 2px 灰点上，差异约 1–2 个色阶，低于两次采集的噪声底。
+   若要严格复原，需把 .grain 挪进 .fx（放在 #ash 之前）或给暗角单独一层——两者都改动四层结构，
+   本次按“结构优先、差异可忽略”保持现状。 */
+#scene .stage,
+#scene .fx,
+#scene .lens,
+#scene .chrome{position:absolute;inset:0}
+#scene .stage{z-index:0}
+#scene .fx{z-index:1;pointer-events:none}
+#scene .lens{z-index:2;pointer-events:none}
+#scene .chrome{z-index:3}
+
+/* ===== 胶片颗粒 ===== */
+.grain{position:absolute;inset:-4%;pointer-events:none;opacity:var(--grain-o);animation:nm-grain var(--grain-ms) steps(1,end) infinite;contain:strict}
+.grain svg{width:100%;height:100%;display:block}
+@keyframes nm-grain{0%{transform:translate(0,0)}25%{transform:translate(-1.5%,1%)}50%{transform:translate(1.2%,-1.3%)}75%{transform:translate(-.7%,-.5%)}100%{transform:translate(0,0)}}
+
+/* ===== 四周暗角 + 右侧压暗（原 #scene::after，改由镜头层承载） ===== */
+.lens::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 60% 70%,transparent 40%,rgba(0,0,0,.55)),
+             linear-gradient(90deg,transparent 85%,rgba(0,0,0,.5))}

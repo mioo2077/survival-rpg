@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>末世生存高死亡率 RPG · 纪念档案</title>
+<!-- 模块样式先加载：主样式里的媒体查询与「减少动效」覆盖需要压在模块默认值之上 -->
+<link rel="stylesheet" href="scenes/lens/lens.css?v=20261214">
+<link rel="stylesheet" href="scenes/fx/ash.css?v=20261214">
+<link rel="stylesheet" href="scenes/chrome/chrome.css?v=20261214">
+<link rel="stylesheet" href="scenes/stage/stage.css?v=20261214">
+<link rel="stylesheet" href="scenes/stage/road.css?v=20261214">
+<link rel="stylesheet" href="css/style.css?v=20261214">
+<!-- 黑潮转场：覆盖层与存档叠层的交接样式，必须压在 style.css 的 #sheet 过渡之后 -->
+<link rel="stylesheet" href="css/tide.css?v=20261216">
+</head>
+<body>
+
+<!-- 死亡滤镜的色调曲线：按调色面板那条曲线取的采样点
+     输入 0.159 以下压成 0，0.53 → 0.72，0.86 以上削顶 1 -->
+<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+  <filter id="deathTone" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues="0 0 0 0 .017 .075 .165 .275 .393 .507 .607 .685 .768 .850 .922 .974 .995 .997 .999 1 1"/>
+      <feFuncG type="table" tableValues="0 0 0 0 .017 .075 .165 .275 .393 .507 .607 .685 .768 .850 .922 .974 .995 .997 .999 1 1"/>
+      <feFuncB type="table" tableValues="0 0 0 0 .017 .075 .165 .275 .393 .507 .607 .685 .768 .850 .922 .974 .995 .997 .999 1 1"/>
+    </feComponentTransfer>
+  </filter>
+</svg>
+
+<!-- 启动初始化：日志随真实加载推进 -->
+<div id="boot" role="status" aria-live="polite">
+  <!-- 参考代码直搬（作用域收进 #boot）：血色径向暗角 + 胶片颗粒 + 上浮灰烬 -->
+  <div class="bm-vignette" aria-hidden="true"></div>
+  <div class="bm-grain" aria-hidden="true"></div>
+  <canvas id="bootAsh" aria-hidden="true"></canvas>
+  <div class="bm-intro-hero" aria-hidden="true">
+    <p class="bm-intro-sub">高 死 亡 率 生 存 R P G</p>
+    <div class="bm-intro-title-wrap">
+      <div class="bm-intro-title">
+        <span class="bm-intro-row-1">末世生存</span>
+        <span class="bm-intro-row-2-wrap">
+          <span class="bm-intro-row-2">纪念档案</span>
+          <span class="bm-intro-year">© 2026</span>
+        </span>
+      </div>
+    </div>
+    <div class="bm-intro-hairline" aria-hidden="true"></div>
+  </div>
+  <div class="boot-card">
+    <!-- 七阶月相条：新月 → 满月 → 残月，随启动推进依次点亮 -->
+    <div id="bootMoons" aria-hidden="true"></div>
+    <div class="bm-intro-slot">
+      <div class="loader">
+        <span class="pfx">准备中<span id="bootDots">...</span></span>
+        <div class="words">
+          <div class="track" id="bootLog"></div>
+        </div>
+      </div>
+      <button type="button" id="bootEnter" class="bm-intro-enter" disabled aria-hidden="true"><span class="bm-intro-enter-cn">进入游戏</span><span class="bm-intro-enter-en">INSERT TAPE</span></button>
+      <div class="bm-intro-hint" aria-hidden="true"><span>WARNING // 极高死亡率 · 永久死亡记录已启用</span><span class="bm-intro-credit">CAILIANG LAB // GEN.01 2026</span></div>
+    </div>
+  </div>
+  <!-- 存档说明：localStorage 本地存储，无服务器数据库 -->
+  <!-- 同步点：下方 save-note 里的版本号必须与根目录 VERSION 文件首行一致，更新版本时两处同步改 -->
+  <div class="save-note" aria-hidden="true">清除浏览器网站数据，存档可能丢失。<br>版本号V0.1.0，记忆锚点使用浏览器的 localStorage 本地存储，没有使用服务器数据库，存档独立，阅读进度互不干扰。</div>
+  <!-- 屏幕底部加载条：每完成一步推进一格，跑满即启动完成 -->
+  <div class="bar" aria-hidden="true"><i id="bootBar"></i></div>
+</div>
+
+<!-- 进场黑幕：启动层下沉时升起盖住，停一拍再褪去，游戏从黑里出来 -->
+<div id="nm-veil" aria-hidden="true"></div>
+
+<div id="app">
+
+  <!-- ===== 左：场景 ===== -->
+  <aside id="scene" aria-label="场景">
+    <!-- 四层：stage 场景 / fx 天气 / lens 镜头 / chrome 界面。层序与定位在 scenes/lens/lens.css -->
+    <!-- stage 内容由 scenes/stage/*.js 生成（road / city），这里只留空容器 -->
+    <div class="stage" aria-hidden="true"></div>
+
+    <!-- 天气层：与场景无关，换场景时本层不重建 -->
+    <div class="fx" aria-hidden="true">
+      <div class="ash" id="ash"></div>
+    </div>
+
+    <!-- 镜头层：颗粒 + 暗角，公共视觉语言，不参与场景替换 -->
+    <!-- 胶片颗粒层:强度/跳动周期在 style.css 的 #scene 变量里,可直接改 -->
+    <div class="lens" aria-hidden="true">
+      <div class="grain"><svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMax slice"><filter id="nm-grain-f"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch" seed="11"/><feColorMatrix type="saturate" values="0"/></filter><rect width="600" height="800" filter="url(#nm-grain-f)"/></svg></div>
+    </div>
+
+    <!-- 界面层：读数、标记、控件。不参与场景绘制，#squad 不在本层（它挂在 #app 上） -->
+    <div class="chrome">
+    <div class="place" id="place"></div>
+
+    <!-- 静音开关：有声时走波形，静音时变成播放图标（Uiverse.io by ahmed150up2） -->
+    <button class="snd" id="sndBtn" type="button" aria-label="切换音效" aria-pressed="false">
+      <span class="loading">
+        <span class="load"></span><span class="load"></span><span class="load"></span>
+      </span>
+      <span class="play"></span>
+    </button>
+    <div id="pins"></div>
+
+    <!-- 两颗常驻骰子：纯视觉演出，不可点击，不参与任何判定 -->
+    <div id="tray" aria-hidden="true">
+      <div class="die" id="dieA"></div>
+      <div class="die" id="dieB"></div>
+      <div id="dres"></div>
+    </div>
+
+    <div class="dock">
+      <button class="btn-31" id="bIdx">
+        <span class="text-container"><span class="text">幕索引</span></span>
+      </button>
+      <button class="btn-31" id="bArc">
+        <span class="text-container"><span class="text">馆藏室</span></span>
+      </button>
+      <div class="clock"><b id="ck">--:--</b><span id="cd"></span></div>
+    </div>
+    </div>
+  </aside>
+
+  <!-- ===== 右：阅读 ===== -->
+  <main id="read">
+  <div id="flow"></div>
+  <!-- 等待动画（Uiverse.io by Codecite · ld-ripple） -->
+  <div id="loading" aria-hidden="true">
+    <div class="ld-ripple"><div></div><div></div></div>
+  </div>
+  </main>
+
+  <!-- 小队标签：跨在纸页左边沿上的实物，挂在场景层上才不会被纸页裁掉 -->
+  <div id="squad" class="squad" aria-label="小队"></div>
+</div>
+
+<!-- 死亡演出：血色覆盖层，只做透明度呼吸，不拦截点击 -->
+<div id="deathVeil" aria-hidden="true"></div>
+
+<!-- 抽屉：幕索引 / 馆藏室 -->
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="stitle">
+  <header><span class="sx-note sx-note-idx" aria-hidden="true">001 / SCENES</span><span class="sx-note sx-note-vault" aria-hidden="true">002 / VAULT</span><div class="sx-head"><h2 id="stitle"><span class="tt"></span><span class="sx-count" id="sxCount" aria-hidden="true"></span></h2></div><div class="sx-eye" aria-hidden="true"><div class="sx-eye-inner"><div class="sx-iris"><div class="sx-pupil"></div></div></div></div><div class="sx-tools"
+    ><!-- 记忆锚点入口：落在关闭键左侧的空位，只在幕索引出现（馆藏室仍是眼球） -->
+    <button class="sx-anchor" id="bAnchor" type="button" aria-label="记忆锚点" title="记忆锚点"><span class="sx-note sx-note-set" aria-hidden="true">SET</span><span class="loader" aria-hidden="true"></span></button
+    ><label class="sx" id="sx" aria-label="关闭"><input type="checkbox" /><span class="sx-bar b1"></span><span class="sx-bar b2"></span><span class="sx-bar b3"></span><span class="sx-note sx-note-out" aria-hidden="true">OUT</span></label></div></header>
+  <div class="tabs" id="tabs"></div>
+  <div id="sbody"></div>
+</div>
+
+<!-- 存储界面（记忆锚点）：按需加载，本页只留上面的入口键 #bAnchor。
+     anchors/entry.js 首次悬停/聚焦时预热、点击时加载并打开；叠层 DOM 与样式由 anchors/anchors.js 现建现拆。
+     内容 anchors/memory-anchors.html 是 output/memory-anchors-ascii-汇总.html 的副本：只换了「记录 / 回溯 / 重返」三处按钮文案，
+     并给「重返」接了一行 postMessage（点它＝退出叠层）；视觉脚本与字体（同目录 fonts/）原样未动。 -->
+
+<!-- 音频层：全站音频集中在这里（原 dice.js / death.js / app.js / anchors/audio.js 里的音频块），
+     对外是 window.AUDIO；必须在 js/dice.js 之前 —— 之后各模块只调 AUDIO -->
+<script src="js/audio.js?v=20261214"></script>
+<script src="js/dice.js?v=20261214"></script>
+<!-- 启动层字幕乱码解码：app.js 的 bootStep 调用 window.FX.scramble，必须在 app.js 之前 -->
+<script src="js/scramble.js?v=20261214"></script>
+<!-- 天气/特效模块：必须在 app.js 之前，app.js 启动时只给数量 -->
+<script src="scenes/fx/ash.js?v=20261214"></script>
+<!-- 启动层上浮灰烬：参考代码直搬，只管 #bootAsh，与主程序无耦合 -->
+<script src="scenes/fx/boot-ash.js"></script>
+<!-- 场景模块 + 切换器：app.js 启动时调用 Stage.show(scene) -->
+<script src="scenes/stage/road.js?v=20261214"></script>
+<script src="scenes/stage/city.js?v=20261214"></script>
+<script src="scenes/stage/stage.js?v=20261214"></script>
+<!-- 死亡演出/结算模块：app.js 末尾调 DEATH.init()，必须在 app.js 之前 -->
+<script src="js/death.js?v=20261214"></script>
+<!-- 阅读区模块：阅读流/折叠/选项/跳过/终局，app.js 末尾调 TEXT.init()，必须在 app.js 之前 -->
+<script src="js/text.js?v=20261214"></script>
+<script src="js/app.js?v=20261214"></script>
+<!-- 拖拽滚动：给 #read / #sbody 补上「按住拖动」滚动（鼠标专用，触摸仍走原生惯性，回灌自 mobile-test），
+     与主程序无耦合，排在 app.js 之后即可 -->
+<script src="js/dragscroll.js?v=20261214"></script>
+<!-- 存档界面（记忆锚点）的唯一常驻脚本：只管入口键与按需加载，与主程序无引用关系，顺序无关；
+     anchors/anchors.js 与 anchors/anchors.css 要等入口被悬停/点击时才请求 -->
+<!-- 黑潮转场：覆盖层（anchors/tide-stage.html）与宿主，必须在 entry.js 之前 —
+     entry.js 点击时走 NM_TIDE_DOCK.enter()，转场缺失时它自己回落到直开 -->
+<script src="anchors/tide-host.js?v=20261216"></script>
+<script src="anchors/tide.js?v=20261214"></script>
+<script src="anchors/entry.js?v=20261214"></script>
+<!-- 存档界面的声音（薄壳）：海豚音效循环 + 背景压低/回升，只监听 nm:anchors-open / nm:anchors-close，
+     不碰叠层 DOM，也不直接写音量（走 AUDIO.duck / AUDIO.unduck）；声音本体在 js/audio.js -->
+<script src="anchors/audio.js?v=20261214"></script>
+</body>
+</html>

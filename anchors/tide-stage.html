@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>黑潮转场 · 阶梯水位版</title>
+<style>
+  /* 统一光标：本页只用系统箭头，压掉 UA 给按钮/链接的手型 */
+  html,body,*{cursor:default !important}
+  :root{
+    --paper:#c9c8b8; --paper-edge:#aeada0; --ink:#1f2220; --ink-soft:#5b5e57;
+    --mark:#7a3b2e; --water:#171717; --ash:#c3c4ba;
+    --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC",serif;
+  }
+  *{box-sizing:border-box}
+  /* DEMO 接入改动：本页作为「转场覆盖层」以 iframe 全屏浮在 DEMO 之上，
+     背景必须透明（否则整块黑板盖住宿主页面），自带的两个界面与操作条一律隐藏——
+     ghost 构图是硬编码的字符网格，不读这里的 DOM，隐藏不影响转场。 */
+  html,body{height:100%;margin:0;overflow:hidden;background:transparent}
+  #paper,#dark,.hud{display:none !important}
+  .screen{position:fixed;inset:0;display:none}
+  .screen.on{display:block}
+
+  /* ===== 界面 A：纸面（对应 DEMO 的幕索引） ===== */
+  #paper{background:var(--paper);color:var(--ink);font-family:var(--serif);overflow:auto}
+  #paper .head{display:flex;justify-content:space-between;align-items:center;
+    padding:26px 34px 14px;min-height:110px}
+  #paper h1{font-size:1.5em;letter-spacing:.3em;font-weight:400;margin:0}
+  #paper .tools{display:flex;align-items:center;gap:14px;opacity:.55;font-size:20px}
+  #paper .rows{padding:8px 34px 90px}
+  #paper .row{display:flex;justify-content:space-between;gap:16px;padding:15px 0;
+    border-bottom:1px dashed var(--paper-edge);font-size:16px}
+  #paper .row b{font-weight:400}
+  #paper .row span{color:var(--mark);font-size:.85em;text-decoration:underline;
+    text-underline-offset:3px;white-space:nowrap}
+
+  /* ===== 界面 B：黑色存档界面（底色必须等于水体色 #171717，换层才无缝） ===== */
+  #dark{background:var(--water);color:var(--ash);overflow:hidden}
+  #dark .wrap{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:48px;font-family:var(--serif)}
+  #dark h2{margin:0;font:700 clamp(40px,9vw,86px)/1 var(--serif);
+    letter-spacing:.18em;color:#efeee3}
+  #dark .slots{display:flex;gap:clamp(16px,4vw,54px);align-items:flex-start}
+  #dark .slot{display:flex;flex-direction:column;align-items:center;gap:14px}
+  #dark .telly{width:clamp(120px,24vw,220px);aspect-ratio:300/235;border-radius:14px;
+    border:1px solid #454b45;background:
+      repeating-linear-gradient(0deg,#1b201d 0 2px,#151a17 2px 4px);
+    box-shadow:inset 0 0 26px #000,0 10px 30px #0008;position:relative;overflow:hidden}
+  #dark .telly::after{content:"";position:absolute;inset:0;background:
+      radial-gradient(60% 50% at 30% 22%,#c9c8b814,transparent 70%);pointer-events:none}
+  #dark .slot span{font-size:.78em;letter-spacing:.24em;color:#8e948b}
+  #dark .hint{font-size:.72em;letter-spacing:.3em;color:#6a716a}
+
+  /* ===== 转场层、ASCII 滤镜层与操作条 ===== */
+  #tide{z-index:36}
+
+  /* 滤镜层：字符画渲染（取样 → 灰度 → 对比度 → 字符阶梯 → 按亮度给透明度） */
+  #asciiFilter{position:fixed;inset:0;z-index:37;pointer-events:none;display:none}
+
+  .hud{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:50;
+    display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:2px;
+    background:#0d1210d9;border:1px solid #2c322c;font:13px/1 ui-monospace,Menlo,monospace}
+  .hud button{padding:9px 16px;background:none;border:1px solid #4a524a;color:#c9c8b8;
+    border-radius:2px;letter-spacing:.12em;font:inherit}
+  .hud button:hover{border-color:#c9c8b8;color:#efeee3}
+  .hud button[disabled]{opacity:.4}
+  .hud i{font-style:normal;color:#8e948b;letter-spacing:.14em;min-width:7em;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- 界面 A：纸面 -->
+<section id="paper" class="screen on">
+  <div class="head">
+    <h1>幕索引</h1>
+    <div class="tools"><span>▤</span><span>≡</span></div>
+  </div>
+  <div class="rows">
+    <div class="row"><b>第 1 幕</b><span>重选</span></div>
+    <div class="row"><b>第 2 幕 · 再仔细看看这些动态</b><span>重选</span></div>
+    <div class="row"><b>第 3 幕 · 走路回家</b><span>重选</span></div>
+    <div class="row"><b>第 4 幕 · 走路回家</b><span>重选</span></div>
+    <div class="row"><b>第 5 幕 · 先去租车</b><span>重选</span></div>
+    <div class="row"><b>第 6 幕 · 先找个加油站加满油</b><span>未读</span></div>
+    <div class="row"><b>第 7 幕 · 绕小路回家</b><span>未读</span></div>
+    <div class="row"><b>第 8 幕 · 收拾东西跑路</b><span>未读</span></div>
+    <div class="row"><b>第 9 幕 · 下载离线地图</b><span>未读</span></div>
+    <div class="row"><b>第 10 幕 · 翻客厅</b><span>未读</span></div>
+  </div>
+</section>
+
+<!-- 界面 B：黑色存档界面 -->
+<section id="dark" class="screen">
+  <div class="wrap">
+    <h2>ERROR</h2>
+    <div class="slots">
+      <div class="slot"><div class="telly"></div><span>存档</span></div>
+      <div class="slot"><div class="telly"></div><span>读档</span></div>
+      <div class="slot"><div class="telly"></div><span>登出</span></div>
+    </div>
+    <div class="hint">意识无法被锚定，存档是仅存的稳定坐标</div>
+  </div>
+</section>
+
+<!-- 滤镜层（canvas 由 js 创建，压在两个界面与潮水之上，不接收鼠标） -->
+
+<!-- 转场操作条（只是演示用，组装时删掉） -->
+<div class="hud">
+  <button id="btnIn">切入存档</button>
+  <button id="btnOut">退出存档</button>
+</div>
+
+<script>
+/* ============================================================
+   黑潮转场 · 阶梯水位版（照 潮水.html 的手法移植）
+   - 按“行”量化的水位线：逐列取整，边缘是台阶，不是曲线
+   - 紧贴水面一行：纸色字 + 35% 概率闪成乱码
+   - 水面下 1~2 行：灰字过渡；再往深是极暗字（层次感）
+   - 水面以上 8 行内：零星飞沫，越往上越稀
+   - 水体色 #171717，必须与存档界面底色一致，换层才不闪
+   接口不变：NM_TIDE.play('in'|'out', { onCover, onDone })
+   ============================================================ */
+window.NM_TIDE = (() => {
+  /* —— 水里铺的那几句文案：想换成中文就改这里 —— */
+  const PHRASES = [
+    'BENEATH THE DUST OF PASSING DAYS,',
+    'THE OLD WORLD LIES IN SILENCE;',
+    'YET NOTHING IS WHOLLY LOST,',
+    'AND EVERY FORGOTTEN ROAD',
+    'MAY STILL LEAD US BACK TO THE PLACE WHERE WE ONCE DEPARTED.',
+    'THE POSSIBILITY OF BEGINNING ONCE MORE REMAINS.',
+    'MEMORY ANCHOR · SAVE · LOAD'
+  ];
+  const GLITCH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:+-/#*';
+
+  const CELL_W = 14, CELL_H = 22;
+  const FONT = "bold 14px 'DIN Alternate', 'Courier New', ui-monospace, monospace";
+  const WATER = '#171717', PAPER = '#f3f2ee';
+  const WAVE_MAX = 3.5;
+  const EBB_END_ROW = 2.2;  // 收掉一大半厚度，顶部只留一窄条阶梯浪花边缘
+
+  /* v2 时序：涨潮收短，满潮更早抵达（纸面在涨潮前半段就沉下去，靠的是 nm:tide-flood，
+     不是靠拖时间）；退潮拉长，让归位那一下看得清。改这两个值要同步下面接线里的 FLOOD_MS。 */
+  const FLOOD = 1150;   // 涨潮(ms)：原 900，入场稍慢一点
+  const EBB = 700;      // 潮落(ms)：原 1700 → 850 → 700，再快一档
+
+  const cv = document.createElement('canvas');
+  cv.id = 'tide';
+  cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;display:none';
+  document.body.appendChild(cv);
+  const ctx = cv.getContext('2d');
+
+  let W = 0, H = 0, dpr = 1, cols = 0, rows = 0, gridText = [], busy = false;
+  let twinkleCells = [];
+  const bgTextCv = document.createElement('canvas');
+  const bgTextCtx = bgTextCv.getContext('2d');
+  const bgTextDimCv = document.createElement('canvas');
+  const bgTextDimCtx = bgTextDimCv.getContext('2d');
+  /* 两屏的字符构图：转场时从水里显形，再实体化交给真正的 DOM */
+  let ghostGrids = { dark: [], paper: [] };
+  /* 涨潮/退潮共用同一条曲线，退潮反向播放：
+     前 1/3 缓慢推进（p=1/3 仅走 ~15% 行程），1/3 处开始明显加速，
+     后 2/3 快速推进，末段自然减速贴线。位置与速度处处连续，无跳速。 */
+  const ease = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+
+  // 缓出指数从 3 降到 1.75，避免最后 30% 行程提前刹死、黏在边缘
+  const ebbProg = p => Math.pow(1 - p, 1.75);
+  const pseudoRandom = (x, y) => {
+    const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+    return n - Math.floor(n);
+  };
+
+  function resize() {
+    const nextW = innerWidth, nextH = innerHeight;
+    const nextDpr = Math.min(devicePixelRatio || 1, 2);
+    if (W === nextW && H === nextH && dpr === nextDpr && cols > 0) return;
+    W = nextW; H = nextH; dpr = nextDpr;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    cols = Math.ceil(W / CELL_W);
+    rows = Math.ceil(H / CELL_H);
+
+    // 预生成底层文字矩阵：每行错位铺满同一批句子
+    gridText = [];
+    for (let r = 0; r < rows; r++) {
+      let rowStr = '';
+      let phraseIdx = (r * 3) % PHRASES.length;
+      while (rowStr.length < cols + 20) {
+        rowStr += PHRASES[phraseIdx % PHRASES.length] + ' · ';
+        phraseIdx++;
+      }
+      const offset = (r * 7) % 15;         // 每行水平错开，避免竖着对齐
+      gridText.push(rowStr.slice(offset, offset + cols));
+    }
+
+    // 预渲染深水区静态文字（#222222 与 #121212）并收集微闪格，避免每帧上千次 fillText
+    bgTextCv.width = cv.width; bgTextCv.height = cv.height;
+    bgTextCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bgTextCtx.font = FONT; bgTextCtx.textAlign = 'center'; bgTextCtx.textBaseline = 'middle';
+    bgTextCtx.fillStyle = '#222222';
+
+    bgTextDimCv.width = cv.width; bgTextDimCv.height = cv.height;
+    bgTextDimCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bgTextDimCtx.font = FONT; bgTextDimCtx.textAlign = 'center'; bgTextDimCtx.textBaseline = 'middle';
+    bgTextDimCtx.fillStyle = '#121212';
+
+    twinkleCells = [];
+    for (let c = 0; c < cols; c++) twinkleCells.push([]);
+    for (let r = 0; r < rows; r++) {
+      const rowStr = gridText[r];
+      const cy = r * CELL_H + CELL_H / 2;
+      for (let c = 0; c < cols; c++) {
+        const ch = rowStr[c];
+        if (!ch || ch === ' ') continue;
+        const cx = c * CELL_W + CELL_W / 2;
+        bgTextCtx.fillText(ch, cx, cy);
+        bgTextDimCtx.fillText(ch, cx, cy);
+        if (pseudoRandom(c, r) > 0.992) twinkleCells[c].push(r);
+      }
+    }
+
+    buildGhosts();   // 构图层跟着画布尺寸重建
+  }
+
+  /* ============================================================
+     界面构图（ghost）
+     把两个界面的骨架写成字符网格，尺寸变化时重建。
+     转场时这层从水里显形，到交班窗口再实体化成 DOM。
+     ============================================================ */
+
+  /* 5×7 点阵，只备 ERROR 用到的三个字母 */
+  const FONT5x7 = {
+    E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+    R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+    O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110']
+  };
+
+  function blankGrid() {
+    const g = [];
+    for (let r = 0; r < rows; r++) g.push(new Array(cols).fill(' '));
+    return g;
+  }
+  function put(g, r, c, ch) {
+    if (r >= 0 && r < rows && c >= 0 && c < cols) g[r][c] = ch;
+  }
+  function hLine(g, r, c0, c1, ch) {
+    for (let c = c0; c <= c1; c++) put(g, r, c, ch);
+  }
+  function vLine(g, c, r0, r1, ch) {
+    for (let r = r0; r <= r1; r++) put(g, r, c, ch);
+  }
+  function box(g, r0, c0, w, h) {
+    hLine(g, r0, c0, c0 + w - 1, '─');
+    hLine(g, r0 + h - 1, c0, c0 + w - 1, '─');
+    vLine(g, c0, r0 + 1, r0 + h - 2, '│');
+    vLine(g, c0 + w - 1, r0 + 1, r0 + h - 2, '│');
+    put(g, r0, c0, '┌'); put(g, r0, c0 + w - 1, '┐');
+    put(g, r0 + h - 1, c0, '└'); put(g, r0 + h - 1, c0 + w - 1, '┘');
+  }
+  function textRun(g, r, c0, str) {
+    for (let i = 0; i < str.length; i++) put(g, r, c0 + i, str[i]);
+  }
+
+  /* 黑色存档界面：ERROR 居中偏上 → 三个方框 → 底部提示
+     位置按 px 换算，跟 DOM 的 flex 居中布局对齐（内容总高约 366px） */
+  function buildDarkGhost() {
+    const g = blankGrid();
+    const word = 'ERROR';
+    const cw = 5, gapL = 1;                    // 每字母 5 列，字母间 1 列
+    const totalW = word.length * cw + (word.length - 1) * gapL;
+    const c0 = Math.round((cols - totalW) / 2);
+    const r0 = Math.max(1, Math.round((H / 2 - 160) / CELL_H) - 3);
+    for (let i = 0; i < word.length; i++) {
+      const m = FONT5x7[word[i]];
+      if (!m) continue;
+      for (let ry = 0; ry < 7; ry++) {
+        for (let cx = 0; cx < 5; cx++) {
+          if (m[ry][cx] === '1') put(g, r0 + ry, c0 + i * (cw + gapL) + cx, '█');
+        }
+      }
+    }
+    // 三个电视方框：16 列 × 8 行（≈224×176px），间隔 4 列（≈56px）
+    const bw = 16, bh = 8, bgap = 4;
+    const slotsW = bw * 3 + bgap * 2;
+    const sc0 = Math.round((cols - slotsW) / 2);
+    const sr0 = Math.max(r0 + 6, Math.round((H / 2 + 37) / CELL_H) - 4);
+    for (let i = 0; i < 3; i++) box(g, sr0, sc0 + i * (bw + bgap), bw, bh);
+    // 方框下的标签（对应 存档 / 读档 / 登出）
+    const lr = sr0 + bh + 1;
+    textRun(g, lr, sc0 + 6, 'SAVE');
+    textRun(g, lr, sc0 + bw + bgap + 6, 'LOAD');
+    textRun(g, lr, sc0 + (bw + bgap) * 2 + 7, 'OUT');
+    // 底部提示
+    const hint = 'MEMORY ANCHOR';
+    textRun(g, Math.round((H / 2 + 189) / CELL_H), Math.round((cols - hint.length) / 2), hint);
+    return g;
+  }
+
+  /* 纸面侧不再画字符版界面（`████` / `▤ ≡` / `┄` / `第N幕` + `重选·未读` 那一屏已删）。
+     退潮时只走水 + 纸面淡入，其余特效（乱码飞沫、交班）全部保留 */
+  function buildGhosts() {
+    if (!rows || !cols) return;
+    /* DEMO 接入改动：存档侧那道字符版骨架（`█████ ERROR` / 三个方框电视 / SAVE·LOAD·OUT /
+       MEMORY ANCHOR）也是本演示自带的假构图，跟正式版的存档界面（ERROR 大字 + 记录 / 回溯 / 重返
+       + 那一整屏 ASCII 视觉）对不上。同纸面侧的处理：删掉它，涨潮只走水，满潮直接换层。 */
+    ghostGrids.dark = [];
+    ghostGrids.paper = [];
+  }
+
+  /* —— ghost 取值：按阈值把构图从水里散出来 ——
+     th 决定这个格子什么时候出现：in 从底部先亮（跟着水头走），out 从顶部先亮（跟着退水走）
+     出现后依次走 · ░ ▒ ▓ → 实体字，颜色同步提亮，所以前沿是一道"正在解析"的边界 */
+  function ghostAt(kind, c, r, amount, isOut) {
+    const grid = ghostGrids[kind];
+    if (!grid || !grid[r]) return null;
+    const ch = grid[r][c];
+    if (!ch || ch === ' ') return null;
+    const th = (isOut ? r / rows : 1 - r / rows) * 0.88;
+    const k = amount - th;
+    if (k <= 0) return null;
+    let out;
+    if (k < 0.08) out = '·';
+    else if (k < 0.16) out = '░';
+    else if (k < 0.24) out = '▒';
+    else if (k < 0.32) out = '▓';
+    else out = ch;
+    return {
+      ch: out,
+      color: k < 0.16 ? '#2e332f' : k < 0.32 ? '#5b625c' : '#8e948b'
+    };
+  }
+
+  /* prog: 0 → 1 的归一化水位进度（0 完全无水，1 最高水位）
+       'in' ：水面从屏幕底部沿曲线涨到 topBase = WAVE_MAX：
+              波谷列的阶梯恰好抵达屏幕上边缘（topRow = 0），
+              其余列按原波浪保持阶梯落差，整条水面不同时到顶
+       'out'：prog 反向（1 → 0），原动态整片上移：顶沿屏外起步、
+              满覆盖无顶端露白；下沿波浪轮廓的波谷列触及屏幕上边缘时
+              定格为最低水位，顶部保留阶梯波浪水体，不再上移出屏；
+              活水边 = 水带下沿 botRow                              */
+  function render(prog, ms, dir, ghost, ghostOnly) {
+    const isOut = dir === 'out';
+    const t = ms * 0.0015;
+
+    // 波浪全程保持振幅，不再在动画两端归零
+    const amp = 1;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // 屏幕外预留 10 行运动空间
+    const overscan = 10;
+
+    // 水体边界（in / out 共用同一行程表达式，纯平移、原有形态不变）：
+    //   in  prog 0 → 水头在屏外下方 overscan 处，完全无水
+    //       prog 1 → topBase = -(WAVE_MAX+1)：整条水线推到屏外，逐列 topRow 全 ≤ 0，
+    //                满潮真正 100% 覆盖（原式停在 WAVE_MAX，顶部会露 7 行纸面 → 换层硬切）
+    //   out prog 1 → 顶沿屏外 -overscan 起步，满覆盖、顶端零露白（原动态）
+    //       prog 0 → botBase = WAVE_MAX：下沿轮廓波谷列恰触屏幕上边缘 ——
+    //                最低水位定格：顶部保留一条阶梯波浪水体，不再上移出屏
+    //   overscan 只参与屏外缓冲，不混入水位幅值
+    const topBase = isOut
+      ? -overscan - (rows + overscan - EBB_END_ROW) * (1 - prog)
+      : rows + overscan - (rows + overscan + WAVE_MAX + 1) * prog;
+    const botBase = isOut
+      ? rows + overscan - (rows + overscan - EBB_END_ROW) * (1 - prog)
+      : rows + overscan;
+
+    const dimMode = !!(ghost && ghost.amount > 0.25);
+    const deepCv = dimMode ? bgTextDimCv : bgTextCv;
+    const twinkleOn = !dimMode;
+
+    for (let c = 0; c < cols; c++) {
+      const wave1 = Math.sin(c * 0.08 + t) * 1.8;
+      const wave2 = Math.cos(c * 0.21 - t * 1.3) * 1.1;
+      const wave3 = Math.sin(c * 0.45 + t * 0.7) * 0.6;
+      const wave = (wave1 + wave2 + wave3) * amp;
+
+      const topRow = Math.round(topBase + wave);
+      const botRow = Math.round(botBase + wave);
+      const x = c * CELL_W;
+      const cx = x + CELL_W / 2;
+      const rStart = Math.max(0, topRow);
+      const rEnd = Math.min(rows - 1, botRow);
+
+      if (!ghostOnly && rEnd >= rStart) {
+        // 每列整条水体只画 1 次矩形，替代逐格 fillRect
+        ctx.fillStyle = WATER;
+        ctx.fillRect(x, rStart * CELL_H, CELL_W + 0.5, (rEnd - rStart + 1) * CELL_H + 0.5);
+
+        // 深水区（depth > 2，或显形期 depth > 1）直接整列裁切贴上缓存的静态文字
+        const deepGap = dimMode ? 2 : 3;
+        const deepMin = isOut ? rStart : Math.max(rStart, topRow + deepGap);
+        const deepMax = isOut ? Math.min(rEnd, botRow - deepGap) : rEnd;
+        if (deepMax >= deepMin) {
+          const span = deepMax - deepMin + 1;
+          const sx = x * dpr;
+          const sy = deepMin * CELL_H * dpr;
+          const sw = Math.min(CELL_W * dpr, deepCv.width - sx);
+          const sh = Math.min(span * CELL_H * dpr, deepCv.height - sy);
+          if (sw > 0 && sh > 0) {
+            ctx.drawImage(
+              deepCv,
+              sx, sy, sw, sh,
+              x, deepMin * CELL_H, sw / dpr, sh / dpr
+            );
+          }
+          if (twinkleOn && Math.sin(t * 3 + c) > 0.8) {
+            const tw = twinkleCells[c];
+            if (tw && tw.length) {
+              ctx.fillStyle = '#555555';
+              for (let i = 0; i < tw.length; i++) {
+                const tr = tw[i];
+                if (tr >= deepMin && tr <= deepMax) {
+                  ctx.fillText(gridText[tr][c], cx, tr * CELL_H + CELL_H / 2);
+                }
+              }
+            }
+          }
+        }
+
+        // 浅水区（depth <= 2，或显形期 depth <= 1）：每列最多只画 2~3 行
+        const shStart = isOut ? Math.max(rStart, botRow - (deepGap - 1)) : rStart;
+        const shEnd = isOut ? rEnd : Math.min(rEnd, topRow + (deepGap - 1));
+        for (let r = shStart; r <= shEnd; r++) {
+          let ch = (gridText[r] && gridText[r][c]) || ' ';
+          if (ch === ' ') continue;
+          const depth = isOut ? botRow - r : r - topRow;
+          if (depth === 0) {
+            ctx.fillStyle = PAPER;
+            if (Math.random() < 0.35) ch = GLITCH[Math.floor(Math.random() * GLITCH.length)];
+          } else {
+            ctx.fillStyle = depth === 1 ? '#888888' : '#444444';
+            if (Math.random() < 0.08) ch = GLITCH[Math.floor(Math.random() * GLITCH.length)];
+          }
+          ctx.fillText(ch, cx, r * CELL_H + CELL_H / 2);
+        }
+      }
+
+      // 水边以外 1~8 行的零星飞沫
+      const spStart = isOut ? Math.max(0, botRow + 1) : Math.max(0, topRow - 8);
+      const spEnd = isOut ? Math.min(rows - 1, botRow + 8) : Math.min(rows - 1, topRow - 1);
+      for (let r = spStart; r <= spEnd; r++) {
+        const ch = (gridText[r] && gridText[r][c]) || ' ';
+        if (ch === ' ') continue;
+        const above = isOut ? r - botRow : topRow - r;
+        const sp = pseudoRandom(c * 1.3, r * 2.7);
+        if (sp > 0.92 + above * 0.009) {
+          ctx.fillStyle = above <= 2 ? '#171717' : '#777777';
+          ctx.fillText(ch, cx, r * CELL_H + CELL_H / 2);
+        }
+      }
+    }
+
+    // 同步刷新半调波点层，避免双 rAF 竞争与不同步
+    if (window.NM_FILTER && window.NM_FILTER.sync) window.NM_FILTER.sync();
+  }
+
+  let idleRaf = 0;
+  function startIdle() {
+    if (idleRaf) return;
+    (function loop(now) {
+      idleRaf = requestAnimationFrame(loop);
+      // 边缘定格时只保留原位波浪起伏，不再额外往上回抽
+      render(0, now, 'out');
+    })(performance.now());
+  }
+
+  function play(dir, opts) {
+    opts = opts || {};
+    if (busy) return false;
+    busy = true;
+    if (idleRaf) { cancelAnimationFrame(idleRaf); idleRaf = 0; }
+    resize();
+    cv.style.display = 'block';
+
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      if (opts.onCover) opts.onCover();
+      cv.style.display = 'none'; busy = false;
+      if (opts.onDone) opts.onDone();
+      return true;
+    }
+
+    const t0 = performance.now();
+    const HAND = 260;      // 交班窗口：字符版与 DOM 交叉的时长
+
+    if (dir === 'in') {
+      /* 涨潮：水位 0 → 满；后 45% 里目标界面的构图从水里显形；
+         满潮那一刻换层，再用 HAND 把字符版交接给 DOM */
+      let handStart = 0;
+      (function step(now) {
+        if (!handStart) {
+          const p = Math.min(1, (now - t0) / FLOOD);
+          const gAmt = Math.max(0, Math.min(1, (p - 0.55) / 0.45));
+          render(ease(p), now, 'in', { kind: 'dark', amount: gAmt });
+          if (p < 1) { requestAnimationFrame(step); return; }
+          handStart = now;
+          if (opts.onCover) opts.onCover();          // 换层：DOM 以 opacity 0 出现
+          requestAnimationFrame(step);
+          return;
+        }
+        const h = Math.min(1, (now - handStart) / HAND);
+        /* 交班：canvas 不再填水底（DOM 已换层，背景同色），
+           只留字符版界面并逐渐消散，DOM 同时提亮 —— 两者真正交叉 */
+        // 保持满潮水底托住画面，等 #anchorsLayer（z-index:35）在下方稳稳淡入不透明后，水层再自然淡出收起
+        render(1, now, 'in', { kind: 'dark', amount: 1 - h }, false);
+        cv.style.opacity = String(1 - h);
+        if (window.NM_FILTER && window.NM_FILTER.layer) {
+          window.NM_FILTER.layer.style.opacity = String(1 - h);
+        }
+        if (opts.onHandoff) opts.onHandoff(h);                   // 同时 DOM 提亮
+        if (h < 1) { requestAnimationFrame(step); return; }
+        cv.style.opacity = '';
+        if (window.NM_FILTER && window.NM_FILTER.layer) {
+          window.NM_FILTER.layer.style.opacity = '';
+        }
+        cv.style.display = 'none'; busy = false;
+        if (opts.onDone) opts.onDone();
+      })(t0);
+    } else {
+      /* 退潮：先满水显形纸面骨架，再退水；退水过程里纸面逐渐实体化，
+         最后字符版消解。水位走 ebbProg：起手就退、一路减速。 */
+      render(1, performance.now(), 'out', { kind: 'paper', amount: 0 });  // 先铺一帧满水，避免开局闪底
+      if (opts.onCover) opts.onCover();              // 开局换层：纸面以 opacity 0 出现
+      const GHOST_IN = 60;
+      (function step(now) {
+        const dt = now - t0;
+        if (dt < GHOST_IN) {
+          render(1, now, 'out', { kind: 'paper', amount: dt / GHOST_IN });
+          requestAnimationFrame(step);
+          return;
+        }
+        const p = Math.min(1, (dt - GHOST_IN) / EBB);
+        /* 纸面只在水"满盖且已不透明"的那一小段里亮起：p=0.10 约 145ms，
+           此时 botRow 36.6 行（满屏）且 0.12s 淡入已完成，亮起被水完全挡住。
+           之后水往后一退，露出的直接就是全亮纸面——不会出现"下方从深底突然变亮"那一下闪。
+           水覆盖满屏只持续到 p≈0.16（196ms），所以这个阈值不能往后放。 */
+        const domIn = p >= 0.10 ? 1 : 0;
+        const ghostOut = Math.max(0, Math.min(1, (p - 0.55) / 0.35));
+        render(ebbProg(p), now, 'out', { kind: 'paper', amount: 1 - ghostOut });
+        if (opts.onHandoff) opts.onHandoff(domIn);
+        if (p < 1) { requestAnimationFrame(step); return; }
+        busy = false;
+        startIdle();
+        if (opts.onDone) opts.onDone();
+      })(t0);
+    }
+
+    return true;
+  }
+
+  window.addEventListener('resize', () => { if (cols) resize(); });
+
+  return {
+    play: play,
+    get busy() { return busy; },
+    get canvas() { return cv; },             // 给滤镜层取样用
+    get visible() { return cv.style.display !== 'none'; },
+    preview: function (prog, ms, dir, ghost, ghostOnly) {   // 调试用：定格一帧（组装可删）
+      if (!cols) resize();
+      cv.style.display = 'block';
+      render(prog, ms == null ? performance.now() : ms, dir || 'in', ghost || null, !!ghostOnly);
+    },
+    hide: function () { cv.style.display = 'none'; }
+  };
+})();
+
+/* ============================================================
+   半调波点滤镜（从 halftone_poster.html 移植）
+   全分辨率取样 + blur(17px) → sqrt 点径 → 铺点阵（数值照海报原版）
+   唯一适配：海报的形状是孤立大字（黑字 alpha=1、白底 0），
+   潮水的形状是水面线（水下 alpha=1、水上 0），模糊后同款奶油带，
+   点描波形水面线：4a(1-a) 取边缘，水内深处与纸面都归零
+   取样画布四周留 20px、源最外 1px 拉伸外扩：blur 卷积碰不到
+   画布边界，贴边水体不会被压成假水线（顶边白线 BUG 的根治）
+   ============================================================ */
+window.NM_FILTER = (() => {
+  const DOT = 'rgba(215,215,220,.92)';   // 点色：亮，压在暗水上才可见
+  const SCALE = 0.5;                     // 半 CSS 分辨率降采样（比 2x dpr 少 16 倍像素），保持浪花带锐度
+
+  const out = document.createElement('canvas');
+  out.id = 'asciiFilter';
+  out.style.cssText = 'position:fixed;inset:0;pointer-events:none;display:none;z-index:37';
+  document.body.appendChild(out);
+  const octx = out.getContext('2d');
+
+  const srcCv = document.createElement('canvas');
+  const sctx = srcCv.getContext('2d', { willReadFrequently: true });
+  const bufCv = document.createElement('canvas');          // 外扩暂存：blur 的源与目标必须分开
+  const bctx = bufCv.getContext('2d');
+
+  let W = 0, H = 0, pad = 0, blurPx = 8.5, on = true;
+
+  /* 测试版：老 iOS 静默吞掉 ctx.filter（带子从根上出不来）。有系统模糊走系统，
+     没有走下面这个 alpha 手工盒式模糊（半分辨率小图上两次 pass，约等于同半径高斯） */
+  const FILTER_OK = (function () {
+    try {
+      const c = document.createElement('canvas').getContext('2d');
+      return !!(c && ('filter' in c));
+    } catch (e) { return false; }
+  })();
+
+  function boxBlurAlpha(data, w, h, r) {
+    const tmp = new Uint8ClampedArray(w * h);
+    for (let y = 0; y < h; y++) {
+      let acc = 0;
+      for (let x = -r; x <= r; x++) acc += data[(y * w + (x < 0 ? 0 : Math.min(w - 1, x))) * 4 + 3];
+      for (let x = 0; x < w; x++) {
+        tmp[y * w + x] = Math.round(acc / (2 * r + 1));
+        const xo = x - r, xi = x + r + 1;
+        acc += data[(y * w + (xi < w ? xi : w - 1)) * 4 + 3] - data[(y * w + (xo < 0 ? 0 : xo)) * 4 + 3];
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let y = -r; y <= r; y++) acc += tmp[(y < 0 ? 0 : Math.min(h - 1, y)) * w + x];
+      for (let y = 0; y < h; y++) {
+        data[(y * w + x) * 4 + 3] = Math.round(acc / (2 * r + 1));
+        const yo = y - r, yi = y + r + 1;
+        acc += tmp[(yi < h ? yi : h - 1) * w + x] - tmp[(yo < 0 ? 0 : yo) * w + x];
+      }
+    }
+  }
+
+  function size() {
+    W = innerWidth; H = innerHeight;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    out.width = Math.round(W * dpr); out.height = Math.round(H * dpr);
+    out.style.width = W + 'px'; out.style.height = H + 'px';
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    blurPx = (17 / dpr) * SCALE;                           // 按原版 dpr 下的物理模糊宽度等比缩放
+    pad = Math.max(16, Math.ceil((30 / dpr) * SCALE));     // 四周 padding ≥ 3σ，卷积不碰画布边界
+    srcCv.width = Math.max(1, Math.round(W * SCALE)) + pad * 2;
+    srcCv.height = Math.max(1, Math.round(H * SCALE)) + pad * 2;
+    bufCv.width = srcCv.width; bufCv.height = srcCv.height;
+  }
+
+  function drawFrame(source) {
+    if (!W) size();
+    const sw = source.width, sh = source.height;
+    if (!sw || !sh) return;
+    const tw = srcCv.width - pad * 2, th = srcCv.height - pad * 2;
+    bctx.clearRect(0, 0, bufCv.width, bufCv.height);
+    bctx.drawImage(source, 0, 0, sw, sh, pad, pad, tw, th);               // 中心（降采样）
+    bctx.drawImage(source, 0, 0, sw, 1, pad, 0, tw, pad);                 // 上：源顶行拉伸
+    bctx.drawImage(source, 0, sh - 1, sw, 1, pad, pad + th, tw, pad);     // 下
+    bctx.drawImage(source, 0, 0, 1, sh, 0, pad, pad, th);                // 左：源左列拉伸
+    bctx.drawImage(source, sw - 1, 0, 1, sh, pad + tw, pad, pad, th);    // 右
+    bctx.drawImage(source, 0, 0, 1, 1, 0, 0, pad, pad);                   // 四角
+    bctx.drawImage(source, sw - 1, 0, 1, 1, pad + tw, 0, pad, pad);
+    bctx.drawImage(source, 0, sh - 1, 1, 1, 0, pad + th, pad, pad);
+    bctx.drawImage(source, sw - 1, sh - 1, 1, 1, pad + tw, pad + th, pad, pad);
+    sctx.clearRect(0, 0, srcCv.width, srcCv.height);
+    let pixels;
+    if (FILTER_OK) {
+      sctx.filter = 'blur(' + blurPx + 'px)';
+      sctx.drawImage(bufCv, 0, 0);                                         // 源与目标分离，模糊才是纯快照语义
+      sctx.filter = 'none';
+      pixels = sctx.getImageData(0, 0, srcCv.width, srcCv.height).data;
+    } else {
+      sctx.drawImage(bufCv, 0, 0);
+      const img = sctx.getImageData(0, 0, srcCv.width, srcCv.height);
+      const r = Math.max(2, Math.round(blurPx));
+      boxBlurAlpha(img.data, srcCv.width, srcCv.height, r);
+      boxBlurAlpha(img.data, srcCv.width, srcCv.height, r);
+      sctx.putImageData(img, 0, 0);
+      pixels = img.data;
+    }
+    octx.clearRect(0, 0, W, H);
+    const spacing = 9;                                  // 海报原值
+    octx.fillStyle = DOT;
+
+    for (let py = 0; py < H; py += spacing) {           // 根治后无需让边，点阵铺满全屏
+      const sy = Math.floor(pad + (py / H) * th) * srcCv.width;
+      for (let px = 0; px < W; px += spacing) {
+        const ix = (sy + Math.floor(pad + (px / W) * tw)) * 4;
+        const a = pixels[ix + 3] / 255;                 // 模糊后的覆盖：水面线上 0→1 的奶油带
+        if (a < 0.02) continue;
+        const lit = 4 * a * (1 - a);                    // 边缘带：水面线=1，水内深处与纸面都归零
+        const radius = spacing * .49 * Math.sqrt(lit);  // 海报公式
+        if (radius < .18) continue;                    // 海报原值
+        octx.beginPath();
+        octx.arc(px, py, radius, 0, Math.PI * 2);
+        octx.fill();
+      }
+    }
+  }
+
+  function sync() {
+    const tide = window.NM_TIDE;
+    if (!on || !tide || !tide.visible) {
+      out.style.display = 'none';
+      return;
+    }
+    out.style.display = 'block';
+    drawFrame(tide.canvas);
+  }
+
+  window.addEventListener('resize', () => { W = 0; });
+
+  return {
+    start: function () { on = true; sync(); },
+    stop: function () { on = false; out.style.display = 'none'; },
+    sync: sync,
+    get on() { return on; },
+    get layer() { return out; }   // 浪花画布：退场时要跟水层一起淡出，不能只写水层
+  };
+})();
+/* ============================================================
+   DEMO 宿主接线（接入 DEMO 时追加；原演示文件里没有这一段）
+   宿主 → 本页  { type:'nm:tide', dir:'in'|'out' } / { type:'nm:tide-hide' }
+   本页 → 宿主  { type:'nm:tide-cover' | 'nm:tide-handoff' | 'nm:tide-done' | 'nm:tide-busy', dir, h? }
+   ============================================================ */
+
+var hideTimer = 0;
+
+window.addEventListener('message', function (e) {
+  var d = e.data;
+  if (!d || typeof d.type !== 'string' || d.type.indexOf('nm:tide') !== 0) return;
+
+  function toParent(type, extra) {
+    var msg = { type: type, dir: d.dir };
+    if (extra) { for (var k in extra) msg[k] = extra[k]; }
+    if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*');
+  }
+
+  var cv = NM_TIDE.canvas;
+
+  /* —— 水与浪花必须一起走 ——
+     水体 #tide 与浪花 #asciiFilter 是两张独立画布：浪花每帧采样 #tide 的位图算点位，
+     CSS 的 opacity / transform / filter 都不参与那份取样。所以退场动画必须同时写给两张，
+     否则就是原来那个"水退了、浪花还钉在屏上再硬切"。 */
+  var HIDE_MS = 720;      // 保留长淡出节奏，让边缘从容散开
+  var HIDE_LIFT = 0;      // 不额外拽走边缘，原位慢慢化开
+  var HIDE_BLUR = 0;      // 不整层模糊，保持边缘辨识度
+  var HIDE_TR = 'opacity .62s ease';
+
+  function tideLayers() {
+    var foam = NM_FILTER && NM_FILTER.layer;
+    return foam ? [cv, foam] : [cv];
+  }
+
+  function setTideOpacity(v, tr, lift) {
+    var els = tideLayers();
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!el) continue;
+      el.style.transition = tr || '';
+      if (lift) {
+        /* HIDE_LIFT / HIDE_BLUR 为 0 时干脆不写，免得留一个空 transform 或空 filter：
+           两者都会白建一个合成层，而这一版收水只需要一条纯 opacity 过渡 */
+        if (HIDE_LIFT > 0) {
+          el.style.transformOrigin = '50% 0';
+          el.style.transform = v === 0
+            ? 'translate3d(0,-' + HIDE_LIFT + 'px,0)'
+            : 'translate3d(0,0,0)';
+        }
+        if (HIDE_BLUR > 0) el.style.filter = v === 0 ? 'blur(' + HIDE_BLUR + 'px)' : 'blur(0px)';
+      }
+      el.style.opacity = String(v);
+    }
+  }
+
+  function clearTideInline() {
+    var els = tideLayers();
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!el) continue;
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.transformOrigin = '';
+      el.style.filter = '';
+      el.style.opacity = '';
+    }
+  }
+
+  function settleTideLayers() {
+    var els = tideLayers();
+    for (var i = 0; i < els.length; i++) {
+      if (els[i]) els[i].style.display = 'none';
+    }
+    clearTideInline();
+  }
+
+  /* 收拢淡出：退潮会停在最低水位（原演示的设计）。宿主看完再叫它收起时，
+     不要让水面"啪"地消失——水与浪花一起向上收 14px、渐入模糊、淡出，收完同帧摘掉。 */
+  if (d.type === 'nm:tide-hide') {
+    if (!cv) return;
+    if (hideTimer) clearTimeout(hideTimer);
+    /* 兜底路径（转场没跑起来就被收）水面不在屏上：直接收，别再走一遍淡出 */
+    if (cv.style.display === 'none') {
+      hideTimer = 0;
+      settleTideLayers();
+      return;
+    }
+    setTideOpacity(0, HIDE_TR, true);
+    hideTimer = setTimeout(function () {
+      hideTimer = 0;
+      settleTideLayers();
+    }, HIDE_MS);
+    return;
+  }
+
+  if (d.dir !== 'in' && d.dir !== 'out') return;
+
+  /* 新的一段：作废上一次的收拢，清掉两张上的 inline 残留（否则水会带着 opacity 0 起潮） */
+  if (hideTimer) { clearTimeout(hideTimer); hideTimer = 0; }
+  clearTideInline();
+  /* 水的 display 由 NM_TIDE.play() 自己复位；浪花层的 display 归 tick 管，
+     这里确保循环是活的（start 幂等），否则它被 stop 过就再也不回来 */
+  NM_FILTER.start();
+
+  /* ③ 水体复现：退潮这一段的满水不是"啪"地出现，而是从 0 显形到全强度
+     （0.32s 淡入，终值就是原本的不透明度 —— 不是把水调成半透明）。
+     浪花跟同一条曲线，否则水还在 0 透明时点阵先满强度拍上来。
+     此时底下正好是宿主的黑幕，所以观感是"黑里浮出水纹、水线、波点"。 */
+  if (d.dir === 'out' && cv) {
+    var foamEl = NM_FILTER.layer;
+    if (foamEl) foamEl.style.display = 'block';   // 先让它可渲染，淡入才有起点
+    setTideOpacity(0, 'opacity .12s ease', false);
+    requestAnimationFrame(function () { setTideOpacity(1, 'opacity .12s ease', false); });
+  }
+
+  var started = NM_TIDE.play(d.dir, {
+    onCover: function () { toParent('nm:tide-cover'); },
+    onHandoff: function (h) { toParent('nm:tide-handoff', { h: h }); },
+    onDone: function () {
+      /* 收水已经开跑时别清 inline：会打断正在跑的淡出 */
+      if (!hideTimer) clearTideInline();
+      toParent('nm:tide-done');
+    }
+  });
+  if (!started) { toParent('nm:tide-busy'); return; }
+});
+
+NM_FILTER.start();
+
+/* 测试版探针：canvas 模糊在老 iOS 上会被静默忽略（直接没带子），上报支不支持 */
+try {
+  var __pc = document.createElement('canvas').getContext('2d');
+  var __ok = !!(__pc && ('filter' in __pc));
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: 'nm:tide-probe-ctxfilter-' + (__ok ? 'yes' : 'no') + '-dpr' + (window.devicePixelRatio || 1) }, '*');
+  }
+} catch (e) {}
+
+/* ---------- 演示接线：组装时只抄这两处 ---------- */
+(function () {
+  const paper = document.getElementById('paper');
+  const dark = document.getElementById('dark');
+  const btnIn = document.getElementById('btnIn');
+  const btnOut = document.getElementById('btnOut');
+  let where = 'paper';
+
+  /* 按钮动效保护（移动端）：面板会立刻盖住按钮，业务晚 600ms 再执行，让按动效播完。
+     只拦按钮/[role=button] 的真实点击；程序触发的 click、非按钮、其他事件原样放行。 */
+  (function pressDelay() {
+    if (window.__pressDelayOn) return;
+    window.__pressDelayOn = true;
+    document.addEventListener('click', function (e) {
+      if (!e.isTrusted || e.__pd) return;
+      var t = e.target && e.target.closest ? e.target.closest('button, [role="button"]') : null;
+      if (!t || t.disabled) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setTimeout(function () {
+        var ev;
+        try {
+          ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+        } catch (err) {
+          ev = document.createEvent('MouseEvents');
+          ev.initEvent('click', true, true);
+        }
+        ev.__pd = true;
+        t.dispatchEvent(ev);
+      }, 600);
+    }, true);
+  })();
+
+  function show(which) {
+    where = which;
+    paper.classList.toggle('on', which === 'paper');
+    dark.classList.toggle('on', which === 'dark');
+    btnIn.disabled = which === 'dark';
+    btnOut.disabled = which === 'paper';
+  }
+
+  btnIn.addEventListener('click', () => {
+    if (where === 'dark') return;
+    /* 满潮时换层（DOM 以 opacity 0 出现），再用交班窗口把字符版界面交给它。
+       交班期间关掉网点滤镜：它按 canvas 的 alpha 上点，会把字符版打成白点阵，
+       盖掉已经半显的 DOM */
+    NM_TIDE.play('in', {
+      onCover: () => { dark.style.opacity = '0'; show('dark'); NM_FILTER.stop(); },
+      onHandoff: h => { dark.style.opacity = String(h); },
+      onDone: () => { dark.style.opacity = '1'; NM_FILTER.start(); }
+    });
+  });
+  btnOut.addEventListener('click', () => {
+    if (where === 'paper') return;
+    /* 开局换层（纸面 opacity 0），退水过程里纸面实体化，字符版同时消解 */
+    NM_TIDE.play('out', {
+      onCover: () => { paper.style.opacity = '0'; dark.style.opacity = '1'; show('paper'); NM_FILTER.stop(); },
+      onHandoff: h => { paper.style.opacity = String(h); },
+      onDone: () => { paper.style.opacity = '1'; NM_FILTER.start(); }
+    });
+  });
+
+  show('paper');
+})();
+</script>
+</body>
+</html>
+
